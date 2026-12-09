@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Топология трёх регионов · Архитектура хранилища</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f8fb;color:#172b44;font:16px "Helvetica Neue",Arial,sans-serif}main{max-width:1740px;margin:auto;padding:14px clamp(8px,2vw,32px) 20px}.tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px}.tools button{font:inherit;font-size:14px;font-weight:600;min-height:42px;border:1px solid #c9d3df;background:#fff;color:#334861;padding:8px 14px;cursor:pointer;border-radius:3px}.tools button[aria-pressed=true]{color:white;background:#2057a5;border-color:#2057a5}.tools button:focus-visible,.viewport:focus-visible{outline:3px solid #3978cf;outline-offset:2px}#save{margin-left:auto}.viewport{overflow:auto;background:white;border:1px solid #d0d9e3;border-radius:3px}.viewport svg{width:100%;height:auto;display:block}.note{font-size:14px;line-height:1.45;margin:10px 2px;color:#465b70}@media(max-width:850px){.viewport svg{min-width:980px}.viewport{max-height:80vh}#save{margin-left:0}}@media print{@page{size:landscape;margin:6mm}.tools,.note{display:none}main{max-width:none;padding:0}.viewport{border:0;border-radius:0;overflow:visible}.viewport svg{min-width:0;max-height:95vh}}
+</style></head><body><main>
+<div class="tools" role="group" aria-label="Подсветка маршрутов"><button data-mode="all" aria-pressed="true">Вся топология</button><button data-mode="upload" aria-pressed="false">Загрузка в A</button><button data-mode="policy" aria-pressed="false">Расчёт политики</button><button data-mode="copy" aria-pressed="false">Перенос B → C</button><button data-mode="kafka" aria-pressed="false">Кластер Kafka</button><button id="save">Сохранить SVG</button></div>
+<div class="viewport" tabindex="0" aria-label="Обзорная схема трёх регионов"></div>
+<p class="note" aria-live="polite"></p></main>
+<script>/*
+Copyright 2010-2021 Mike Bostock
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
+
+*/
+// https://d3js.org/d3-selection/ v3.0.0 Copyright 2010-2021 Mike Bostock
+!function(t,n){"object"==typeof exports&&"undefined"!=typeof module?n(exports):"function"==typeof define&&define.amd?define(["exports"],n):n((t="undefined"!=typeof globalThis?globalThis:t||self).d3=t.d3||{})}(this,(function(t){"use strict";var n="http://www.w3.org/1999/xhtml",e={svg:"http://www.w3.org/2000/svg",xhtml:n,xlink:"http://www.w3.org/1999/xlink",xml:"http://www.w3.org/XML/1998/namespace",xmlns:"http://www.w3.org/2000/xmlns/"};function r(t){var n=t+="",r=n.indexOf(":");return r>=0&&"xmlns"!==(n=t.slice(0,r))&&(t=t.slice(r+1)),e.hasOwnProperty(n)?{space:e[n],local:t}:t}function i(t){return function(){var e=this.ownerDocument,r=this.namespaceURI;return r===n&&e.documentElement.namespaceURI===n?e.createElement(t):e.createElementNS(r,t)}}function o(t){return function(){return this.ownerDocument.createElementNS(t.space,t.local)}}function u(t){var n=r(t);return(n.local?o:i)(n)}function s(){}function c(t){return null==t?s:function(){return this.querySelector(t)}}function l(t){return null==t?[]:Array.isArray(t)?t:Array.from(t)}function a(){return[]}function f(t){return null==t?a:function(){return this.querySelectorAll(t)}}function h(t){return function(){return this.matches(t)}}function p(t){return function(n){return n.matches(t)}}var _=Array.prototype.find;function d(){return this.firstElementChild}var y=Array.prototype.filter;function m(){return Array.from(this.children)}function v(t){return new Array(t.length)}function g(t,n){this.ownerDocument=t.ownerDocument,this.namespaceURI=t.namespaceURI,this._next=null,this._parent=t,this.__data__=n}function w(t){return function(){return t}}function A(t,n,e,r,i,o){for(var u,s=0,c=n.length,l=o.length;s<l;++s)(u=n[s])?(u.__data__=o[s],r[s]=u):e[s]=new g(t,o[s]);for(;s<c;++s)(u=n[s])&&(i[s]=u)}function x(t,n,e,r,i,o,u){var s,c,l,a=new Map,f=n.length,h=o.length,p=new Array(f);for(s=0;s<f;++s)(c=n[s])&&(p[s]=l=u.call(c,c.__data__,s,n)+"",a.has(l)?i[s]=c:a.set(l,c));for(s=0;s<h;++s)l=u.call(t,o[s],s,o)+"",(c=a.get(l))?(r[s]=c,c.__data__=o[s],a.delete(l)):e[s]=new g(t,o[s]);for(s=0;s<f;++s)(c=n[s])&&a.get(p[s])===c&&(i[s]=c)}function b(t){return t.__data__}function S(t){return"object"==typeof t&&"length"in t?t:Array.from(t)}function E(t,n){return t<n?-1:t>n?1:t>=n?0:NaN}function N(t){return function(){this.removeAttribute(t)}}function C(t){return function(){this.removeAttributeNS(t.space,t.local)}}function L(t,n){return function(){this.setAttribute(t,n)}}function P(t,n){return function(){this.setAttributeNS(t.space,t.local,n)}}function T(t,n){return function(){var e=n.apply(this,arguments);null==e?this.removeAttribute(t):this.setAttribute(t,e)}}function B(t,n){return function(){var e=n.apply(this,arguments);null==e?this.removeAttributeNS(t.space,t.local):this.setAttributeNS(t.space,t.local,e)}}function M(t){return t.ownerDocument&&t.ownerDocument.defaultView||t.document&&t||t.defaultView}function q(t){return function(){this.style.removeProperty(t)}}function D(t,n,e){return function(){this.style.setProperty(t,n,e)}}function O(t,n,e){return function(){var r=n.apply(this,arguments);null==r?this.style.removeProperty(t):this.style.setProperty(t,r,e)}}function V(t,n){return t.style.getPropertyValue(n)||M(t).getComputedStyle(t,null).getPropertyValue(n)}function j(t){return function(){delete this[t]}}function R(t,n){return function(){this[t]=n}}function H(t,n){return function(){var e=n.apply(this,arguments);null==e?delete this[t]:this[t]=e}}function I(t){return t.trim().split(/^|\s+/)}function U(t){return t.classList||new X(t)}function X(t){this._node=t,this._names=I(t.getAttribute("class")||"")}function G(t,n){for(var e=U(t),r=-1,i=n.length;++r<i;)e.add(n[r])}function Y(t,n){for(var e=U(t),r=-1,i=n.length;++r<i;)e.remove(n[r])}function k(t){return function(){G(this,t)}}function z(t){return function(){Y(this,t)}}function F(t,n){return function(){(n.apply(this,arguments)?G:Y)(this,t)}}function J(){this.textContent=""}function K(t){return function(){this.textContent=t}}function Q(t){return function(){var n=t.apply(this,arguments);this.textContent=null==n?"":n}}function W(){this.innerHTML=""}function Z(t){return function(){this.innerHTML=t}}function $(t){return function(){var n=t.apply(this,arguments);this.innerHTML=null==n?"":n}}function tt(){this.nextSibling&&this.parentNode.appendChild(this)}function nt(){this.previousSibling&&this.parentNode.insertBefore(this,this.parentNode.firstChild)}function et(){return null}function rt(){var t=this.parentNode;t&&t.removeChild(this)}function it(){var t=this.cloneNode(!1),n=this.parentNode;return n?n.insertBefore(t,this.nextSibling):t}function ot(){var t=this.cloneNode(!0),n=this.parentNode;return n?n.insertBefore(t,this.nextSibling):t}function ut(t){return t.trim().split(/^|\s+/).map((function(t){var n="",e=t.indexOf(".");return e>=0&&(n=t.slice(e+1),t=t.slice(0,e)),{type:t,name:n}}))}function st(t){return function(){var n=this.__on;if(n){for(var e,r=0,i=-1,o=n.length;r<o;++r)e=n[r],t.type&&e.type!==t.type||e.name!==t.name?n[++i]=e:this.removeEventListener(e.type,e.listener,e.options);++i?n.length=i:delete this.__on}}}function ct(t,n,e){return function(){var r,i=this.__on,o=function(t){return function(n){t.call(this,n,this.__data__)}}(n);if(i)for(var u=0,s=i.length;u<s;++u)if((r=i[u]).type===t.type&&r.name===t.name)return this.removeEventListener(r.type,r.listener,r.options),this.addEventListener(r.type,r.listener=o,r.options=e),void(r.value=n);this.addEventListener(t.type,o,e),r={type:t.type,name:t.name,value:n,listener:o,options:e},i?i.push(r):this.__on=[r]}}function lt(t,n,e){var r=M(t),i=r.CustomEvent;"function"==typeof i?i=new i(n,e):(i=r.document.createEvent("Event"),e?(i.initEvent(n,e.bubbles,e.cancelable),i.detail=e.detail):i.initEvent(n,!1,!1)),t.dispatchEvent(i)}function at(t,n){return function(){return lt(this,t,n)}}function ft(t,n){return function(){return lt(this,t,n.apply(this,arguments))}}g.prototype={constructor:g,appendChild:function(t){return this._parent.insertBefore(t,this._next)},insertBefore:function(t,n){return this._parent.insertBefore(t,n)},querySelector:function(t){return this._parent.querySelector(t)},querySelectorAll:function(t){return this._parent.querySelectorAll(t)}},X.prototype={add:function(t){this._names.indexOf(t)<0&&(this._names.push(t),this._node.setAttribute("class",this._names.join(" ")))},remove:function(t){var n=this._names.indexOf(t);n>=0&&(this._names.splice(n,1),this._node.setAttribute("class",this._names.join(" ")))},contains:function(t){return this._names.indexOf(t)>=0}};var ht=[null];function pt(t,n){this._groups=t,this._parents=n}function _t(){return new pt([[document.documentElement]],ht)}function dt(t){return"string"==typeof t?new pt([[document.querySelector(t)]],[document.documentElement]):new pt([[t]],ht)}pt.prototype=_t.prototype={constructor:pt,select:function(t){"function"!=typeof t&&(t=c(t));for(var n=this._groups,e=n.length,r=new Array(e),i=0;i<e;++i)for(var o,u,s=n[i],l=s.length,a=r[i]=new Array(l),f=0;f<l;++f)(o=s[f])&&(u=t.call(o,o.__data__,f,s))&&("__data__"in o&&(u.__data__=o.__data__),a[f]=u);return new pt(r,this._parents)},selectAll:function(t){t="function"==typeof t?function(t){return function(){return l(t.apply(this,arguments))}}(t):f(t);for(var n=this._groups,e=n.length,r=[],i=[],o=0;o<e;++o)for(var u,s=n[o],c=s.length,a=0;a<c;++a)(u=s[a])&&(r.push(t.call(u,u.__data__,a,s)),i.push(u));return new pt(r,i)},selectChild:function(t){return this.select(null==t?d:function(t){return function(){return _.call(this.children,t)}}("function"==typeof t?t:p(t)))},selectChildren:function(t){return this.selectAll(null==t?m:function(t){return function(){return y.call(this.children,t)}}("function"==typeof t?t:p(t)))},filter:function(t){"function"!=typeof t&&(t=h(t));for(var n=this._groups,e=n.length,r=new Array(e),i=0;i<e;++i)for(var o,u=n[i],s=u.length,c=r[i]=[],l=0;l<s;++l)(o=u[l])&&t.call(o,o.__data__,l,u)&&c.push(o);return new pt(r,this._parents)},data:function(t,n){if(!arguments.length)return Array.from(this,b);var e=n?x:A,r=this._parents,i=this._groups;"function"!=typeof t&&(t=w(t));for(var o=i.length,u=new Array(o),s=new Array(o),c=new Array(o),l=0;l<o;++l){var a=r[l],f=i[l],h=f.length,p=S(t.call(a,a&&a.__data__,l,r)),_=p.length,d=s[l]=new Array(_),y=u[l]=new Array(_),m=c[l]=new Array(h);e(a,f,d,y,m,p,n);for(var v,g,E=0,N=0;E<_;++E)if(v=d[E]){for(E>=N&&(N=E+1);!(g=y[N])&&++N<_;);v._next=g||null}}return(u=new pt(u,r))._enter=s,u._exit=c,u},enter:function(){return new pt(this._enter||this._groups.map(v),this._parents)},exit:function(){return new pt(this._exit||this._groups.map(v),this._parents)},join:function(t,n,e){var r=this.enter(),i=this,o=this.exit();return"function"==typeof t?(r=t(r))&&(r=r.selection()):r=r.append(t+""),null!=n&&(i=n(i))&&(i=i.selection()),null==e?o.remove():e(o),r&&i?r.merge(i).order():i},merge:function(t){for(var n=t.selection?t.selection():t,e=this._groups,r=n._groups,i=e.length,o=r.length,u=Math.min(i,o),s=new Array(i),c=0;c<u;++c)for(var l,a=e[c],f=r[c],h=a.length,p=s[c]=new Array(h),_=0;_<h;++_)(l=a[_]||f[_])&&(p[_]=l);for(;c<i;++c)s[c]=e[c];return new pt(s,this._parents)},selection:function(){return this},order:function(){for(var t=this._groups,n=-1,e=t.length;++n<e;)for(var r,i=t[n],o=i.length-1,u=i[o];--o>=0;)(r=i[o])&&(u&&4^r.compareDocumentPosition(u)&&u.parentNode.insertBefore(r,u),u=r);return this},sort:function(t){function n(n,e){return n&&e?t(n.__data__,e.__data__):!n-!e}t||(t=E);for(var e=this._groups,r=e.length,i=new Array(r),o=0;o<r;++o){for(var u,s=e[o],c=s.length,l=i[o]=new Array(c),a=0;a<c;++a)(u=s[a])&&(l[a]=u);l.sort(n)}return new pt(i,this._parents).order()},call:function(){var t=arguments[0];return arguments[0]=this,t.apply(null,arguments),this},nodes:function(){return Array.from(this)},node:function(){for(var t=this._groups,n=0,e=t.length;n<e;++n)for(var r=t[n],i=0,o=r.length;i<o;++i){var u=r[i];if(u)return u}return null},size:function(){let t=0;for(const n of this)++t;return t},empty:function(){return!this.node()},each:function(t){for(var n=this._groups,e=0,r=n.length;e<r;++e)for(var i,o=n[e],u=0,s=o.length;u<s;++u)(i=o[u])&&t.call(i,i.__data__,u,o);return this},attr:function(t,n){var e=r(t);if(arguments.length<2){var i=this.node();return e.local?i.getAttributeNS(e.space,e.local):i.getAttribute(e)}return this.each((null==n?e.local?C:N:"function"==typeof n?e.local?B:T:e.local?P:L)(e,n))},style:function(t,n,e){return arguments.length>1?this.each((null==n?q:"function"==typeof n?O:D)(t,n,null==e?"":e)):V(this.node(),t)},property:function(t,n){return arguments.length>1?this.each((null==n?j:"function"==typeof n?H:R)(t,n)):this.node()[t]},classed:function(t,n){var e=I(t+"");if(arguments.length<2){for(var r=U(this.node()),i=-1,o=e.length;++i<o;)if(!r.contains(e[i]))return!1;return!0}return this.each(("function"==typeof n?F:n?k:z)(e,n))},text:function(t){return arguments.length?this.each(null==t?J:("function"==typeof t?Q:K)(t)):this.node().textContent},html:function(t){return arguments.length?this.each(null==t?W:("function"==typeof t?$:Z)(t)):this.node().innerHTML},raise:function(){return this.each(tt)},lower:function(){return this.each(nt)},append:function(t){var n="function"==typeof t?t:u(t);return this.select((function(){return this.appendChild(n.apply(this,arguments))}))},insert:function(t,n){var e="function"==typeof t?t:u(t),r=null==n?et:"function"==typeof n?n:c(n);return this.select((function(){return this.insertBefore(e.apply(this,arguments),r.apply(this,arguments)||null)}))},remove:function(){return this.each(rt)},clone:function(t){return this.select(t?ot:it)},datum:function(t){return arguments.length?this.property("__data__",t):this.node().__data__},on:function(t,n,e){var r,i,o=ut(t+""),u=o.length;if(!(arguments.length<2)){for(s=n?ct:st,r=0;r<u;++r)this.each(s(o[r],n,e));return this}var s=this.node().__on;if(s)for(var c,l=0,a=s.length;l<a;++l)for(r=0,c=s[l];r<u;++r)if((i=o[r]).type===c.type&&i.name===c.name)return c.value},dispatch:function(t,n){return this.each(("function"==typeof n?ft:at)(t,n))},[Symbol.iterator]:function*(){for(var t=this._groups,n=0,e=t.length;n<e;++n)for(var r,i=t[n],o=0,u=i.length;o<u;++o)(r=i[o])&&(yield r)}};var yt=0;function mt(){return new vt}function vt(){this._="@"+(++yt).toString(36)}function gt(t){let n;for(;n=t.sourceEvent;)t=n;return t}function wt(t,n){if(t=gt(t),void 0===n&&(n=t.currentTarget),n){var e=n.ownerSVGElement||n;if(e.createSVGPoint){var r=e.createSVGPoint();return r.x=t.clientX,r.y=t.clientY,[(r=r.matrixTransform(n.getScreenCTM().inverse())).x,r.y]}if(n.getBoundingClientRect){var i=n.getBoundingClientRect();return[t.clientX-i.left-n.clientLeft,t.clientY-i.top-n.clientTop]}}return[t.pageX,t.pageY]}vt.prototype=mt.prototype={constructor:vt,get:function(t){for(var n=this._;!(n in t);)if(!(t=t.parentNode))return;return t[n]},set:function(t,n){return t[this._]=n},remove:function(t){return this._ in t&&delete t[this._]},toString:function(){return this._}},t.create=function(t){return dt(u(t).call(document.documentElement))},t.creator=u,t.local=mt,t.matcher=h,t.namespace=r,t.namespaces=e,t.pointer=wt,t.pointers=function(t,n){return t.target&&(t=gt(t),void 0===n&&(n=t.currentTarget),t=t.touches||[t]),Array.from(t,(t=>wt(t,n)))},t.select=dt,t.selectAll=function(t){return"string"==typeof t?new pt([document.querySelectorAll(t)],[document.documentElement]):new pt([l(t)],ht)},t.selection=_t,t.selector=c,t.selectorAll=f,t.style=V,t.window=M,Object.defineProperty(t,"__esModule",{value:!0})}));
+</script>
+<script>
+const svg=d3.select('.viewport').append('svg').attr('xmlns','http://www.w3.org/2000/svg').attr('viewBox','0 0 1680 1048').attr('role','img').attr('aria-labelledby','title desc');
+svg.append('title').attr('id','title').text('Геораспределённое объектное хранилище. Топология трёх регионов');
+svg.append('desc').attr('id','desc').text('Сервис управления расположен в центре. В A, B и C находятся региональные сервисы, собственные PostgreSQL и S3 и по одному брокеру Kafka. В B два экземпляра разделяют каталог и S3.');
+svg.append('style').text('text{font-family:Helvetica Neue,Arial,sans-serif;fill:#1d3048}.symbol{stroke-width:2.8;stroke-linejoin:round;stroke-linecap:round}.title{font-size:37px;font-weight:700}.heading{font-size:24px;font-weight:700}.node{font-size:19px;font-weight:650}.fine{font-size:15px;fill:#526579}.lineLabel{font-size:16px;font-weight:600;paint-order:stroke;stroke:white;stroke-width:5px;stroke-linejoin:round}.region-note{font-size:14px;fill:#47656b}.white{fill:white}.soft{fill:#e0ebfc}.mono{font-family:monospace;font-size:15px;fill:#63487b}');
+const edgeColors={control:'#6a7a8d',data:'#285fac',kafka:'#52687e',pg:'#687781'};
+function rect(g,x,y,w,h,fill,stroke='none',r=0){return g.append('rect').attr('x',x).attr('y',y).attr('width',w).attr('height',h).attr('rx',Math.min(r,3)).attr('fill',fill).attr('stroke',stroke)}
+function line(g,d,stroke,width=2){return g.append('path').attr('d',d).attr('fill','none').attr('stroke',stroke).attr('stroke-width',width)}
+function label(g,x,y,s,cls='',anchor='middle'){return g.append('text').attr('x',x).attr('y',y).attr('text-anchor',anchor).attr('class',cls).text(s)}
+function dot(g,x,y,r,fill,stroke){g.append('circle').attr('cx',x).attr('cy',y).attr('r',r).attr('fill',fill).attr('stroke',stroke)}
+
+const icons={
+ sdk(g){rect(g,-29,-22,58,40,'#f3f6fb','#405a78',5);line(g,'M-12 -10 L-20 -2 L-12 6 M12 -10 L20 -2 L12 6 M-35 23 H35','#405a78',3)},
+ lb(g){dot(g,0,0,32,'#f3f6fb','#345a87');line(g,'M-19 0 H-4 Q4 0 6 -8 L13 -14 M-4 0 Q4 0 6 8 L13 14','#345a87',3.5);for(const [x,y] of [[-17,0],[14,-15],[14,15]])dot(g,x,y,4,'white','#345a87')},
+ service(g){rect(g,-26,-24,56,47,'#f1f5fa','#405a78',5);for(const y of [-15,3]) rect(g,-33,y,14,10,'#fff','#405a78',1.5);line(g,'M0 -5 H18 M0 5 H12','#405a78',2.6)},
+ db(g){g.append('path').attr('d','M-32 -18 C-32 -32 32 -32 32 -18 V17 C32 32 -32 32 -32 17 Z').attr('fill','#f1f4f8').attr('stroke','#46617e');for(const y of [-18,-3,11])line(g,'M-32 '+y+' c0 14 64 14 64 0','#46617e',2.5)},
+ bucket(g){g.append('path').attr('d','M-34 -18 Q0 -30 34 -18 L25 21 Q0 33 -25 21 Z').attr('fill','#e8f0fc').attr('stroke','#345a87');line(g,'M-33 -18 Q0 -5 33 -18 M-23 -3 C-10 23 17 26 25 -3','#345a87',2.7);dot(g,-23,-3,2,'#345a87','#345a87');dot(g,25,-3,2,'#345a87','#345a87')},
+ broker(g){line(g,'M-14 -20 V21 M-14 0 L16 -18 M-14 0 L16 18','#485d76',4);for(const [x,y] of [[-14,-20],[-14,0],[-14,21],[16,-18],[16,18]])dot(g,x,y,6,'#f1f4f8','#485d76')}
+};
+
+icons.archive=g=>{rect(g,-28,-12,56,40,'#f4f6f9','#53687d',3);rect(g,-32,-24,64,13,'#eaf0f5','#53687d',2);line(g,'M-12 0 H12','#53687d',3)};
+icons.policy=g=>{g.append('path').attr('d','M0 -29 L26 -14 V14 L0 29 L-26 14 V-14 Z').attr('fill','#edf3fc').attr('stroke','#485d76');line(g,'M-13 8 L-3 -7 L4 1 L14 -11','#485d76',3);};
+rect(svg,0,0,1680,1048,'#fff');
+const bg=svg.append('g'), wires=svg.append('g'), fg=svg.append('g'), captions=svg.append('g');
+const defs=svg.append('defs');
+for(const [kind,color] of Object.entries(edgeColors)){
+ const m=defs.append('marker').attr('id','arrow-'+kind).attr('viewBox','0 0 10 10').attr('refX',9).attr('refY',5).attr('markerUnits','userSpaceOnUse').attr('markerWidth',12).attr('markerHeight',12).attr('orient','auto');
+ m.append('path').attr('d','M1 1 L9 5 L1 9').attr('stroke',color).attr('fill','none').attr('stroke-width',1.7);
+}
+function tagged(g,id,modes){return g.attr('data-id',id).attr('data-modes',modes.join(' '))}
+function wire(id,coords,kind,modes,arrow=true){
+ const g=tagged(wires.append('g'),id,modes);
+ const d=coords.map(([x,y],i)=>(i?'L':'M')+x+' '+y).join(' ');
+ line(g,d,'white',6.5).attr('stroke-linejoin','round');
+ line(g,d,edgeColors[kind],kind==='data'?3.3:2.1).attr('stroke-linejoin','round').attr('stroke-linecap','round').attr('stroke-dasharray',kind==='kafka'?'6 6':kind==='pg'?'8 3 2 3':null).attr('marker-end',arrow?'url(#arrow-'+kind+')':null);
+}
+function words(g,x,y,lines,cls='fine',anchor='middle',dy=20){lines.forEach((s,i)=>label(g,x,y+i*dy,s,cls,anchor))}
+function routeLabel(id,x,y,s,kind,modes,anchor='middle'){
+ const g=tagged(captions.append('g'),id,modes);
+ if(id!=='copyLabel')g.attr('data-context-label','true');
+ label(g,x,y,s,'lineLabel',anchor).style('fill',edgeColors[kind]);
+}
+function glyph(id,x,y,icon,scale,title,subtitle,modes){
+ const g=tagged(fg.append('g'),id,modes).attr('transform','translate('+x+' '+y+')');
+ icons[icon](g.append('g').attr('class','symbol').attr('transform','scale('+scale+')'));
+ label(g,0,scale*30+20,title,'node');
+ if(subtitle)words(g,0,scale*30+39,subtitle,'fine');
+ if(id.startsWith('lb'))g.select('.node').attr('style','font-size:16px');
+}
+label(fg,40,63,'Топология хранилища','title','start');
+[['data','Файл'],['control','Метаданные'],['kafka','Kafka'],['pg','Резерв БД']].forEach(([kind,s],i)=>{
+ const x=1085+i*143;line(fg,'M'+x+' 50h29',edgeColors[kind],kind==='data'?3.3:2).attr('stroke-dasharray',kind==='kafka'?'5 4':kind==='pg'?'8 3 2 3':null);label(fg,x+37,55,s,'fine','start');
+});
+line(bg,'M40 96H1640','#d5dce4',1);
+const locations={A:[558,110],B:[40,686],C:[1076,686]};
+const modeFor=(r,role)=>['upload','policy','copy','kafka'].filter(mode=>
+ (mode==='upload'&&r==='A'&&role!=='broker')||
+ (mode==='copy'&&((r==='C'&&['service','bucket','broker'].includes(role))||(r==='B'&&role==='bucket')))||
+ (mode==='kafka'&&['broker','service','pg'].includes(role)));
+function region(r){
+ const [x,y]=locations[r],X=a=>x+a,Y=b=>y+b;
+ const frame=bg.append('g');rect(frame,x,y,564,274,'#fafbfd','#c8d3df',3);
+ rect(frame,x+17,y+19,3,20,'#285fac');
+ label(frame,x+30,y+38,'Регион '+r,'heading','start');
+ function local(id,pts,kind,modes){wire(id+r,pts.map(([a,b])=>[X(a),Y(b)]),kind,modes);}
+ const workers=r==='B'?[['B1',101],['B2',202]]:[[r+'1',143]];
+ glyph('lb'+r,X(71),Y(103),'lb',.62,'Балансировщик',null,modeFor(r,'lb'));
+ glyph('broker'+r,X(71),Y(192),'broker',.65,'Брокер Kafka',null,modeFor(r,'broker'));
+ glyph('catalog'+r,X(446),Y(101),'db',.67,'Каталог · PostgreSQL',null,modeFor(r,'pg'));
+ glyph('s3'+r,X(446),Y(201),'bucket',.72,'S3 '+r,null,modeFor(r,'bucket'));
+ for(const [id,sy] of workers){
+   glyph(id,X(246),Y(sy),'service',.64,'Хранение '+id,null,modeFor(r,'service'));
+   local('req'+id,[[98,103],[148,103],[148,sy-9],[220,sy-9]],'data',r==='A'?['upload']:[]);
+   local('events'+id,[[91,192],[176,192],[176,sy+9],[220,sy+9]],'kafka',r==='C'?['copy','kafka']:['kafka']);
+   const p=r==='B'&&id==='B2'?387:334;
+   const pgPath=id==='B2'?[[272,sy-9],[286,sy-9],[286,166],[p,166],[p,110],[418,110]]:[[272,sy-9],[p,sy-9],[p,95],[418,95]];
+   local('meta'+id,pgPath,'control',r==='A'?['upload','kafka']:['kafka']);
+   const b=id==='B1'?306:350;
+   local('file'+id,[[272,sy+7],[b,sy+7],[b,id==='B1'?192:205],[415,id==='B1'?192:205]],'data',r==='A'?['upload']:r==='C'?['copy']:[]);
+ }
+}
+Object.keys(locations).forEach(region);
+// External actors and logical subsystems.
+glyph('sdk',137,238,'sdk',1.05,'Клиентский SDK',null,['upload']);
+glyph('entry',302,477,'lb',.92,'Балансировщик центра',null,['upload']);
+glyph('policy',1401,193,'policy',1.12,'Сервис политики хранения',null,['policy']);
+glyph('cluster',1399,458,'broker',1.04,'Кластер Kafka',null,['policy','kafka','copy']);
+glyph('db',840,715,'db',1.06,'БД основного каталога',['A → B · синхронная репликация'],['upload','policy','copy']);
+glyph('archive',840,910,'archive',.87,'Архив PostgreSQL',null,[]);
+const hub=tagged(fg.append('g'),'control',['upload','policy','copy','kafka']);
+rect(hub,574,435,532,138,'#2057a5','none',3);
+label(hub,840,497,'Сервис управления хранилищем','heading white').attr('style','font-size:28px');
+
+label(hub,840,530,'Два экземпляра · A и B','soft').attr('style','font-size:17px');
+wire('init',[[137,298],[137,477],[266,477]],'control',['upload']);
+wire('dispatch',[[336,477],[574,477]],'control',['upload']);
+routeLabel('boot',218,452,'Инициализация','control',['upload']);
+wire('clientA',[[180,238],[392,238],[392,213],[605,213]],'data',['upload']);
+routeLabel('uploadText',408,195,'Запись в выбранный регион','data',['upload']);
+wire('regionA',[[840,384],[840,435]],'control',['upload']);
+wire('regionB',[[502,686],[644,573]],'control',[]);
+wire('regionC',[[1177,686],[1036,573]],'control',['copy']);
+routeLabel('cAck',1170,641,'Результат шага','control',['copy']);
+routeLabel('aAck',850,409,'Регистрация копии','control',['upload'],'start');
+wire('outbox',[[1106,481],[1234,481],[1234,458],[1375,458]],'kafka',['policy','copy','kafka']);
+routeLabel('notify',1207,445,'Сообщения outbox','kafka',['policy','copy','kafka']);
+wire('jobs',[[1429,448],[1590,448],[1590,193],[1440,193]],'kafka',['policy','kafka']);
+routeLabel('jobsLabel',1520,370,'model.jobs','kafka',['policy','kafka']);
+wire('plan',[[1362,193],[1207,193],[1207,374],[1072,374],[1072,435]],'control',['policy']);
+routeLabel('planLabel',1142,358,'План размещения','control',['policy']);
+wire('transaction',[[840,573],[840,678]],'control',['upload','copy','policy']);
+wire('wal',[[840,794],[840,879]],'pg',[]);
+wire('copyData',[[155+360,887],[628,887],[628,1011],[1404,1011],[1404,799],[1322,799],[1322,810]],'data',['copy']);
+routeLabel('copyLabel',1010,1035,'Перенос B → C','data',['copy']);
+// Cluster membership links are shown on demand to keep the default overview legible.
+function member(id,pts){wire(id,pts,'kafka',['kafka'],false);wires.select('[data-id="'+id+'"]').attr('data-focus-only','kafka')}
+member('memberA',[[607,302],[535,302],[535,397],[1152,397],[1152,416],[1399,416],[1399,430]]);
+member('memberB',[[88,878],[22,878],[22,971],[658,971],[658,650],[1251,650],[1251,587],[1399,587],[1399,567]]);
+member('memberC',[[1122,878],[1050,878],[1050,654],[1495,654],[1495,458],[1426,458]]);
+const notes={
+ all:'',
+ upload:'SDK получает конфигурацию через единый адрес и отправляет файл в регион A. Успех возвращается после записи в S3 и регистрации первой готовой копии в основном каталоге.',
+ policy:'Планировщик ставит задание в model.jobs. Обработчик возвращает план координатору.',
+ copy:'Исполнитель C1 получает команду storage.commands.C, читает из S3 региона B, записывает в S3 региона C и после проверки сообщает результат координатору.',
+ kafka:'Три брокера с контроллерами KRaft. RF = 3, min ISR = 2, кворум — 2 из 3.'
+};
+function selectMode(mode){
+ svg.selectAll('[data-modes]').each(function(){
+   const el=d3.select(this),active=el.attr('data-modes').split(' ').includes(mode);
+   el.attr('opacity',mode==='all'||active?1:.17);
+   if(el.attr('data-context-label'))el.attr('display',mode!=='all'&&active?null:'none');
+   if(el.attr('data-focus-only'))el.attr('display',mode==='kafka'?null:'none');
+ });
+ d3.selectAll('[data-mode]').attr('aria-pressed',function(){return this.dataset.mode===mode;});
+ d3.select('.note').text(notes[mode]);
+}
+d3.selectAll('[data-mode]').on('click',function(){selectMode(this.dataset.mode)});
+d3.select('#save').on('click',()=>{
+ const blob=new Blob([new XMLSerializer().serializeToString(svg.node())],{type:'image/svg+xml;charset=utf-8'});
+ const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='топология-трёх-регионов.svg';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+});
+selectMode('all');
+</script></body></html>
