@@ -2,3 +2,6 @@ databaseChangeLog:
   - include:
       file: 001-region.yaml
       relativeToChangelogFile: true
+  - include:
+      file: 002-access.yaml
+      relativeToChangelogFile: true

@@ -1,0 +1,46 @@
+databaseChangeLog:
+  - changeSet:
+      id: 002-access
+      author: geo-object-storage
+      changes:
+        - createTable:
+            tableName: bucket_acl
+            columns:
+              - column:
+                  name: bucket_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: applied_revision
+                  type: bigint
+                  constraints:
+                    nullable: false
+        - addPrimaryKey:
+            tableName: bucket_acl
+            columnNames: bucket_id
+            constraintName: pk_bucket_acl
+        - createTable:
+            tableName: bucket_grant
+            columns:
+              - column:
+                  name: bucket_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: subject_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: role_key
+                  type: text
+                  constraints:
+                    nullable: false
+        - addPrimaryKey:
+            tableName: bucket_grant
+            columnNames: bucket_id,subject_id,role_key
+            constraintName: pk_bucket_grant
+        - sql:
+            sql: ALTER TABLE bucket_grant ADD FOREIGN KEY (bucket_id) REFERENCES bucket_acl(bucket_id)

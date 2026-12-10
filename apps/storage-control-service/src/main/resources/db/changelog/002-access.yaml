@@ -1,0 +1,150 @@
+databaseChangeLog:
+  - changeSet:
+      id: 002-access
+      author: geo-object-storage
+      changes:
+        - createTable:
+            tableName: system_grant
+            columns:
+              - column:
+                  name: subject_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: permission_key
+                  type: text
+                  constraints:
+                    nullable: false
+        - addPrimaryKey:
+            tableName: system_grant
+            columnNames: subject_id,permission_key
+            constraintName: pk_system_grant
+        - createTable:
+            tableName: bucket
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_by
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: request_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: acl_revision
+                  type: bigint
+                  constraints:
+                    nullable: false
+        - addPrimaryKey:
+            tableName: bucket
+            columnNames: id
+            constraintName: pk_bucket
+        - createTable:
+            tableName: bucket_grant
+            columns:
+              - column:
+                  name: bucket_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: subject_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: role_key
+                  type: text
+                  constraints:
+                    nullable: false
+        - addPrimaryKey:
+            tableName: bucket_grant
+            columnNames: bucket_id,subject_id,role_key
+            constraintName: pk_bucket_grant
+        - createTable:
+            tableName: region_instance
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: client_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: region_id
+                  type: text
+                  constraints:
+                    nullable: false
+        - addPrimaryKey:
+            tableName: region_instance
+            columnNames: id
+            constraintName: pk_region_instance
+        - createTable:
+            tableName: outbox
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: destination
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: partition_key
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: payload
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: published_at
+                  type: timestamptz
+        - addPrimaryKey:
+            tableName: outbox
+            columnNames: id
+            constraintName: pk_outbox
+        - sql:
+            sql: CREATE UNIQUE INDEX uq_bucket_name ON bucket(name)
+        - sql:
+            sql: CREATE UNIQUE INDEX uq_bucket_request ON bucket(created_by,request_id)
+        - sql:
+            sql: ALTER TABLE bucket_grant ADD FOREIGN KEY (bucket_id) REFERENCES bucket(id)
+        - sql:
+            sql: CREATE UNIQUE INDEX uq_region_client ON region_instance(client_id)
+        - sql:
+            sql: ALTER TABLE region_instance ADD FOREIGN KEY (region_id) REFERENCES region(id)
+        - sql:
+            sql: CREATE INDEX outbox_pending ON outbox(created_at, id) WHERE published_at IS NULL
