@@ -1,0 +1,79 @@
+databaseChangeLog:
+  - changeSet:
+      id: 003-local-representations
+      author: geo-object-storage
+      changes:
+        - createTable:
+            tableName: local_representation
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+              - column:
+                  name: physical_key
+                  type: text
+                  constraints:
+                    nullable: false
+                    unique: true
+              - column:
+                  name: owner_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: operation_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: bucket_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: object_key
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: expected_revision
+                  type: uuid
+              - column:
+                  name: content_type
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: source_size
+                  type: bigint
+              - column:
+                  name: checksum
+                  type: text
+              - column:
+                  name: state
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  defaultValueComputed: now()
+                  constraints:
+                    nullable: false
+              - column:
+                  name: retry_after
+                  type: timestamptz
+                  defaultValueComputed: "now() + interval '10 seconds'"
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: local_representation
+            indexName: representation_registration_queue
+            columns:
+              - column:
+                  name: state
+              - column:
+                  name: retry_after

@@ -73,6 +73,7 @@ class StorageSecurity {
                 .cors(config -> config.configurationSource(cors))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> requests
+                        .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/internal/**").authenticated()
                         .requestMatchers("/v1/**").authenticated()

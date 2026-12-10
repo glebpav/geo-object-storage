@@ -1,0 +1,82 @@
+package io.geostore.region.adapter.persistence;
+
+import io.geostore.region.application.boundary.UploadJournal;
+import io.geostore.region.domain.model.Upload;
+import io.geostore.region.domain.model.VerifiedUpload;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class JdbcUploadJournal implements UploadJournal {
+    private final JdbcClient jdbcClient;
+
+    public JdbcUploadJournal(JdbcClient jdbcClient) {
+        this.jdbcClient = jdbcClient;
+    }
+
+    @Override
+    public void begin(
+            UUID representationId,
+            String physicalKey,
+            Upload upload
+    ) {
+        jdbcClient.sql("""
+                INSERT INTO local_representation
+                    (id, physical_key, owner_id, operation_id, bucket_id, object_key,
+                     expected_revision, content_type, state)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'RECEIVING')
+                """)
+                .params(representationId, physicalKey, upload.ownerId(), upload.operationId(),
+                        upload.bucketId(), upload.key(), upload.expectedRevision(), upload.contentType())
+                .update();
+    }
+
+    @Override
+    public void verify(VerifiedUpload verifiedUpload) {
+        int count = jdbcClient.sql("""
+                UPDATE local_representation SET state = 'VERIFIED', source_size = ?, checksum = ?
+                WHERE id = ? AND state = 'RECEIVING'
+                """)
+                .params(verifiedUpload.sourceSize(), verifiedUpload.checksum(), verifiedUpload.representationId())
+                .update();
+        if (count != 1) {
+            throw new IllegalStateException("Upload attempt cannot be verified");
+        }
+    }
+
+    @Override
+    public void finish(
+            UUID representationId,
+            boolean accepted
+    ) {
+        jdbcClient.sql("""
+                UPDATE local_representation SET state = ?
+                WHERE id = ? AND state IN ('RECEIVING', 'VERIFIED')
+                """).params(accepted ? "REGISTERED" : "DISCARDED", representationId).update();
+    }
+
+    @Override
+    public List<VerifiedUpload> awaitingRegistration() {
+        return jdbcClient.sql("""
+                SELECT * FROM local_representation WHERE state = 'VERIFIED'
+                  AND retry_after <= clock_timestamp()
+                ORDER BY retry_after, created_at LIMIT 32
+                """)
+                .query((row, index) -> new VerifiedUpload(
+                        new Upload(row.getObject("owner_id", UUID.class), row.getObject("operation_id", UUID.class),
+                                row.getObject("bucket_id", UUID.class), row.getString("object_key"),
+                                row.getObject("expected_revision", UUID.class), row.getString("content_type")),
+                        row.getObject("id", UUID.class), row.getString("physical_key"),
+                        row.getLong("source_size"), row.getString("checksum")))
+                .list();
+    }
+
+    public void defer(UUID representationId) {
+        jdbcClient.sql("""
+                UPDATE local_representation SET retry_after = now() + interval '30 seconds'
+                WHERE id = ? AND state = 'VERIFIED'
+                """).param(representationId).update();
+    }
+}

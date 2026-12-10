@@ -1,0 +1,326 @@
+databaseChangeLog:
+  - changeSet:
+      id: 003-publication
+      author: geo-object-storage
+      changes:
+        - createTable:
+            tableName: storage_class
+            columns:
+              - column:
+                  name: class_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: text
+                  constraints:
+                    nullable: false
+        - addPrimaryKey:
+            tableName: storage_class
+            columnNames: class_id
+            constraintName: pk_storage_class
+        - createTable:
+            tableName: storage_class_version
+            columns:
+              - column:
+                  name: class_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: version
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: min_replicas
+                  type: integer
+                  constraints:
+                    nullable: false
+              - column:
+                  name: max_replicas
+                  type: integer
+                  constraints:
+                    nullable: false
+              - column:
+                  name: allowed_regions
+                  type: text
+              - column:
+                  name: is_current
+                  type: boolean
+                  constraints:
+                    nullable: false
+        - addPrimaryKey:
+            tableName: storage_class_version
+            columnNames: class_id,version
+            constraintName: pk_storage_class_version
+        - createTable:
+            tableName: object_head
+            columns:
+              - column:
+                  name: bucket_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: object_key
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: current_revision_id
+                  type: uuid
+              - column:
+                  name: catalog_revision
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: storage_class_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+        - addPrimaryKey:
+            tableName: object_head
+            columnNames: bucket_id,object_key
+            constraintName: pk_object_head
+        - createTable:
+            tableName: object_revision
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: bucket_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: object_key
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: source_size
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: content_type
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: checksum
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: published_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - addPrimaryKey:
+            tableName: object_revision
+            columnNames: id
+            constraintName: pk_object_revision
+        - createTable:
+            tableName: object_representation
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: revision_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: region_id
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: physical_key
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: profile
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: encoded_length
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: encoded_checksum
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: state
+                  type: text
+                  constraints:
+                    nullable: false
+        - addPrimaryKey:
+            tableName: object_representation
+            columnNames: id
+            constraintName: pk_object_representation
+        - createTable:
+            tableName: catalog_operation
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: client_operation_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: owner_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: bucket_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: object_key
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: kind
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: expected_revision_id
+                  type: uuid
+              - column:
+                  name: status
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: result_revision_id
+                  type: uuid
+              - column:
+                  name: actual_revision_id
+                  type: uuid
+              - column:
+                  name: representation_id
+                  type: uuid
+              - column:
+                  name: content_fingerprint
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - addPrimaryKey:
+            tableName: catalog_operation
+            columnNames: id
+            constraintName: pk_catalog_operation
+        - createTable:
+            tableName: evaluation_job
+            columns:
+              - column:
+                  name: job_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: revision_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: class_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: class_version
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: config_version
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: cause
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: state
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: requested_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - addPrimaryKey:
+            tableName: evaluation_job
+            columnNames: job_id
+            constraintName: pk_evaluation_job
+        - sql:
+            sql: |-
+              CREATE UNIQUE INDEX uq_storage_class_name ON storage_class(name)
+        - sql:
+            sql: |-
+              ALTER TABLE storage_class_version ADD FOREIGN KEY (class_id) REFERENCES storage_class(class_id), ADD CHECK (min_replicas>=1 AND max_replicas>=min_replicas)
+        - sql:
+            sql: |-
+              CREATE UNIQUE INDEX uq_current_profile ON storage_class_version(class_id) WHERE is_current
+        - sql:
+            sql: |-
+              ALTER TABLE object_head ADD FOREIGN KEY (bucket_id) REFERENCES bucket(id), ADD FOREIGN KEY (storage_class_id) REFERENCES storage_class(class_id)
+        - sql:
+            sql: |-
+              ALTER TABLE object_revision ADD FOREIGN KEY (bucket_id,object_key) REFERENCES object_head(bucket_id,object_key), ADD CHECK (source_size>=0), ADD UNIQUE(bucket_id,object_key,id)
+        - sql:
+            sql: |-
+              ALTER TABLE object_head ADD FOREIGN KEY (bucket_id,object_key,current_revision_id) REFERENCES object_revision(bucket_id,object_key,id)
+        - sql:
+            sql: |-
+              CREATE INDEX object_listing ON object_head(bucket_id,object_key COLLATE "C") WHERE current_revision_id IS NOT NULL
+        - sql:
+            sql: |-
+              ALTER TABLE object_representation ADD FOREIGN KEY (revision_id) REFERENCES object_revision(id), ADD FOREIGN KEY (region_id) REFERENCES region(id), ADD UNIQUE(region_id,physical_key), ADD CHECK(encoded_length>=0)
+        - sql:
+            sql: |-
+              CREATE UNIQUE INDEX uq_ready_location ON object_representation(revision_id,region_id) WHERE state='READY'
+        - sql:
+            sql: |-
+              ALTER TABLE catalog_operation ADD UNIQUE(owner_id,client_operation_id)
+        - sql:
+            sql: |-
+              ALTER TABLE evaluation_job ADD FOREIGN KEY(revision_id) REFERENCES object_revision(id), ADD FOREIGN KEY(class_id,class_version) REFERENCES storage_class_version(class_id,version)
+        - sql:
+            sql: |-
+              INSERT INTO storage_class VALUES ('10000000-0000-4000-8000-000000000001','Standard'), ('10000000-0000-4000-8000-000000000002','A and B')
+        - sql:
+            sql: |-
+              INSERT INTO storage_class_version VALUES ('10000000-0000-4000-8000-000000000001',1,1,1,NULL,true), ('10000000-0000-4000-8000-000000000002',1,2,2,'A,B',true)

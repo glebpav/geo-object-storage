@@ -32,10 +32,14 @@ public class ControlClient {
             @Value("${SERVICE_CLIENT_ID}") String clientId,
             @Value("${SERVICE_CLIENT_SECRET_FILE}") Path secretFile
     ) {
-        this.identityApi = RestClient.create(identityUrl);
+        var requests = new org.springframework.http.client.JdkClientHttpRequestFactory(
+                java.net.http.HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(3)).build());
+        requests.setReadTimeout(java.time.Duration.ofSeconds(8));
+        this.identityApi = RestClient.builder().baseUrl(identityUrl).requestFactory(requests).build();
         this.clientId = clientId;
         this.secretFile = secretFile;
         this.controlApi = RestClient.builder()
+                .requestFactory(requests)
                 .baseUrl(controlUrl)
                 .requestInterceptor((request, body, execution) -> {
                     request.getHeaders().setBearerAuth(accessToken());
