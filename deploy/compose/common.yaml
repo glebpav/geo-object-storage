@@ -1,0 +1,64 @@
+# Common service definitions imported by both topologies.
+services:
+  postgres:
+    image: postgres:18.6
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/db-admin
+    volumes:
+      - ./config/postgres-init.sh:/docker-entrypoint-initdb.d/10-geo.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  kafka:
+    image: apache/kafka:4.3.1
+    environment:
+      CLUSTER_ID: vgnWRyiDT4K72vAbq19MwA
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_GROUP_COORDINATOR_REBALANCE_PROTOCOLS: classic,consumer,share
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_NUM_PARTITIONS: 3
+      KAFKA_OFFSETS_TOPIC_NUM_PARTITIONS: 3
+      KAFKA_HEAP_OPTS: "-Xms128m -Xmx256m"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/9092'"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+  s3:
+    image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
+    command: ["mini", "-dir=/data", "-master.defaultReplication=000", "-master.telemetry=false", "-admin.ui=false", "-admin.allowInsecureBind=false"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9333/cluster/status >/dev/null && curl -s --max-time 3 http://127.0.0.1:8333/ >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+  proxy:
+    image: nginx:alpine@sha256:df221db836e1754089190208cee7eeda94f233197056426eda74a43ab1abeac2
+    environment:
+      NGINX_ENVSUBST_FILTER: ^UPSTREAM_SERVERS$
+    volumes:
+      - ./config/proxy.template:/etc/nginx/templates/default.conf.template:ro
+      - ./.local/tls.pem:/etc/geo/tls.pem:ro
+      - ./.local/tls-key.pem:/etc/geo/tls-key.pem:ro
+  jvm:
+    environment:
+      SERVER_PORT: 8080
+      JAVA_TOOL_OPTIONS: "-Xms32m -Xmx192m"
+      SPRING_CONFIG_IMPORT: optional:configtree:/run/config/
+      SPRING_DATASOURCE_USERNAME: geo_app
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka-a:9092
+      CONTROL_URL: http://control:8080
+      IDENTITY_URL: http://identity:8080
+      IDENTITY_ISSUER: https://localhost:18447
+      IDENTITY_JWKS_URI: http://identity:8080/oauth2/jwks
+      REGION_ENDPOINTS: A=https://localhost:18444
+      SERVICE_CLIENT_SECRET_FILE: /run/secrets/client-secret
+      SPRING_KAFKA_PRODUCER_ACKS: all
+      SPRING_KAFKA_CONSUMER_ENABLE_AUTO_COMMIT: "false"

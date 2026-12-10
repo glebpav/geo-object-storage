@@ -1,0 +1,11 @@
+# Apply after fencing the previous writer and promoting catalog-standby.
+services:
+  catalog-primary:
+    entrypoint: ["/standby.sh"]
+    environment:
+      REPLICATION_UPSTREAM: catalog-standby
+    volumes:
+      - catalog-primary-after-failover:/var/lib/postgresql
+      - ./config/start-standby.sh:/standby.sh:ro
+volumes:
+  catalog-primary-after-failover:

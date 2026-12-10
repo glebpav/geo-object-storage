@@ -1,0 +1,30 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-identity-principal
+      author: geo-storage
+      changes:
+        - createTable:
+            tableName: identity_principal
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: kind
+                  type: VARCHAR(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: display_name
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: enabled
+                  type: BOOLEAN
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false

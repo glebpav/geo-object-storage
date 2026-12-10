@@ -1,0 +1,10 @@
+.git
+**/.DS_Store
+**/.gradle
+**/.gradle-local
+**/build
+**/node_modules
+**/dist
+**/.env
+docs/
+deploy/

@@ -3,3 +3,6 @@
 .gradle-local/
 build/
 target/
+node_modules/
+dist/
+/deploy/compose/.local/

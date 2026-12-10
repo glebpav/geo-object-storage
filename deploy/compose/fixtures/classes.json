@@ -1,0 +1,19 @@
+[
+  {
+    "id": "A_ONLY",
+    "minReplicas": 1,
+    "maxReplicas": 1,
+    "allowedRegions": [
+      "A"
+    ]
+  },
+  {
+    "id": "A_B_REQUIRED",
+    "minReplicas": 2,
+    "maxReplicas": 2,
+    "allowedRegions": [
+      "A",
+      "B"
+    ]
+  }
+]

@@ -1,0 +1,10 @@
+services:
+  probe:
+    profiles: [probe]
+    image: eclipse-temurin:25-jre
+    entrypoint: ["java", "-Xmx192m", "-Dorg.slf4j.simpleLogger.defaultLogLevel=warn", "-cp", "/probe/classes:/probe/lib/*"]
+    volumes:
+      - ../../apps/regional-storage-service/build/stage02-probes:/probe:ro
+      - ./.local/a-s3-secret:/run/secrets/a:ro
+      - ./.local/b-s3-secret:/run/secrets/b:ro
+      - ./.local/c-s3-secret:/run/secrets/c:ro

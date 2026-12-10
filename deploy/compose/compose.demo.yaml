@@ -1,0 +1,247 @@
+name: geo-storage-demo
+services:
+
+  catalog-primary:
+    environment:
+      CATALOG_REPLICATION: "true"
+    volumes:
+      - ./.local/replication-password:/run/secrets/replication-password:ro
+
+  catalog-standby:
+    image: postgres:18.6
+    entrypoint: ["/standby.sh"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d catalog"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - catalog-standby-data:/var/lib/postgresql
+      - ./config/start-standby.sh:/standby.sh:ro
+      - ./.local/replication-password:/run/secrets/replication-password:ro
+    depends_on:
+      catalog-primary: {condition: service_healthy}
+
+  kafka-a:
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka-a:9092"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka-a:9093,2@kafka-b:9093,3@kafka-c:9093"
+      KAFKA_DEFAULT_REPLICATION_FACTOR: "3"
+      KAFKA_MIN_INSYNC_REPLICAS: "2"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "3"
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: "3"
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: "2"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "3"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "2"
+
+  kafka-b:
+    extends: {file: common.yaml, service: kafka}
+    environment:
+      KAFKA_NODE_ID: "2"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka-b:9092"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka-a:9093,2@kafka-b:9093,3@kafka-c:9093"
+      KAFKA_DEFAULT_REPLICATION_FACTOR: "3"
+      KAFKA_MIN_INSYNC_REPLICAS: "2"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "3"
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: "3"
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: "2"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "3"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "2"
+    volumes:
+      - kafka-b-data:/var/lib/kafka/data
+
+  kafka-c:
+    extends: {file: common.yaml, service: kafka}
+    environment:
+      KAFKA_NODE_ID: "3"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka-c:9092"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka-a:9093,2@kafka-b:9093,3@kafka-c:9093"
+      KAFKA_DEFAULT_REPLICATION_FACTOR: "3"
+      KAFKA_MIN_INSYNC_REPLICAS: "2"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "3"
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: "3"
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: "2"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "3"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "2"
+    volumes:
+      - kafka-c-data:/var/lib/kafka/data
+
+  kafka-init:
+    environment:
+      REGIONS: "A,B,C"
+      BOOTSTRAP: "kafka-a:9092,kafka-b:9092,kafka-c:9092"
+      REPLICAS: "3"
+      MIN_ISR: "2"
+    depends_on:
+      kafka-a: {condition: service_healthy}
+      kafka-b: {condition: service_healthy}
+      kafka-c: {condition: service_healthy}
+
+  regional-db-b:
+    extends: {file: common.yaml, service: postgres}
+    environment:
+      POSTGRES_DB: "regional"
+    volumes:
+      - regional-db-b-data:/var/lib/postgresql
+      - ./.local/regional-b-db-app:/run/secrets/db-app:ro
+      - ./.local/regional-b-db-admin:/run/secrets/db-admin:ro
+
+  regional-db-c:
+    extends: {file: common.yaml, service: postgres}
+    environment:
+      POSTGRES_DB: "regional"
+    volumes:
+      - regional-db-c-data:/var/lib/postgresql
+      - ./.local/regional-c-db-app:/run/secrets/db-app:ro
+      - ./.local/regional-c-db-admin:/run/secrets/db-admin:ro
+
+  s3-b:
+    extends: {file: common.yaml, service: s3}
+    env_file:
+      - ./.local/b-s3.env
+    volumes:
+      - s3-b-data:/data
+
+  s3-c:
+    extends: {file: common.yaml, service: s3}
+    env_file:
+      - ./.local/c-s3.env
+    volumes:
+      - s3-c-data:/data
+
+  control-a:
+    environment:
+      BOOTSTRAP_ADMIN_ID: 00000000-0000-4000-8000-000000000001
+      REGION_CLIENTS: "A:00000000-0000-4000-8000-000000000111:00000000-0000-4000-8000-000000000211,B:00000000-0000-4000-8000-000000000121:00000000-0000-4000-8000-000000000221,B:00000000-0000-4000-8000-000000000122:00000000-0000-4000-8000-000000000222,C:00000000-0000-4000-8000-000000000131:00000000-0000-4000-8000-000000000231"
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: "kafka-a:9092,kafka-b:9092,kafka-c:9092"
+      REGION_ENDPOINTS: "A=https://localhost:18444,B=https://localhost:18445,C=https://localhost:18446"
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://catalog-primary:5432,catalog-standby:5432/catalog?targetServerType=primary"
+
+  control-b:
+    extends: {file: common.yaml, service: jvm}
+    image: geo-object-storage/storage-control-service:local
+    build: {context: ../.., dockerfile: apps/storage-control-service/Dockerfile}
+    environment:
+      BOOTSTRAP_ADMIN_ID: 00000000-0000-4000-8000-000000000001
+      REGION_CLIENTS: "A:00000000-0000-4000-8000-000000000111:00000000-0000-4000-8000-000000000211,B:00000000-0000-4000-8000-000000000121:00000000-0000-4000-8000-000000000221,B:00000000-0000-4000-8000-000000000122:00000000-0000-4000-8000-000000000222,C:00000000-0000-4000-8000-000000000131:00000000-0000-4000-8000-000000000231"
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: "kafka-a:9092,kafka-b:9092,kafka-c:9092"
+      REGION_ENDPOINTS: "A=https://localhost:18444,B=https://localhost:18445,C=https://localhost:18446"
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://catalog-primary:5432,catalog-standby:5432/catalog?targetServerType=primary"
+      SERVICE_CLIENT_ID: "00000000-0000-4000-8000-000000000102"
+    volumes:
+      - ./.local/control-db-app:/run/config/spring.datasource.password:ro
+      - ./.local/control-b-client-secret:/run/secrets/client-secret:ro
+    depends_on:
+      catalog-primary: {condition: service_healthy}
+      kafka-init: {condition: service_completed_successfully}
+
+  control:
+    environment:
+      UPSTREAM_SERVERS: "server control-a:8080 resolve; server control-b:8080 resolve;"
+    depends_on:
+      control-b: {condition: service_started}
+
+  storage-a1:
+    environment:
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: "kafka-a:9092,kafka-b:9092,kafka-c:9092"
+      REGION_ENDPOINTS: "A=https://localhost:18444,B=https://localhost:18445,C=https://localhost:18446"
+
+  policy:
+    environment:
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: "kafka-a:9092,kafka-b:9092,kafka-c:9092"
+      REGION_ENDPOINTS: "A=https://localhost:18444,B=https://localhost:18445,C=https://localhost:18446"
+
+  storage-b1:
+    extends: {file: common.yaml, service: jvm}
+    image: geo-object-storage/regional-storage-service:local
+    build: {context: ../.., dockerfile: apps/regional-storage-service/Dockerfile}
+    environment:
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: "kafka-a:9092,kafka-b:9092,kafka-c:9092"
+      REGION_ENDPOINTS: "A=https://localhost:18444,B=https://localhost:18445,C=https://localhost:18446"
+      REGION_ID: "B"
+      INSTANCE_ID: "B1"
+      S3_ENDPOINT: "http://s3-b:8333"
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://regional-db-b:5432/regional"
+      SERVICE_CLIENT_ID: "00000000-0000-4000-8000-000000000121"
+    env_file:
+      - ./.local/b-s3.env
+    volumes:
+      - ./.local/regional-b-db-app:/run/config/spring.datasource.password:ro
+      - ./.local/B1-client-secret:/run/secrets/client-secret:ro
+    depends_on:
+      regional-db-b: {condition: service_healthy}
+      s3-b: {condition: service_healthy}
+      kafka-init: {condition: service_completed_successfully}
+
+  storage-b2:
+    extends: {file: common.yaml, service: jvm}
+    image: geo-object-storage/regional-storage-service:local
+    build: {context: ../.., dockerfile: apps/regional-storage-service/Dockerfile}
+    environment:
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: "kafka-a:9092,kafka-b:9092,kafka-c:9092"
+      REGION_ENDPOINTS: "A=https://localhost:18444,B=https://localhost:18445,C=https://localhost:18446"
+      REGION_ID: "B"
+      INSTANCE_ID: "B2"
+      S3_ENDPOINT: "http://s3-b:8333"
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://regional-db-b:5432/regional"
+      SERVICE_CLIENT_ID: "00000000-0000-4000-8000-000000000122"
+    env_file:
+      - ./.local/b-s3.env
+    volumes:
+      - ./.local/regional-b-db-app:/run/config/spring.datasource.password:ro
+      - ./.local/B2-client-secret:/run/secrets/client-secret:ro
+    depends_on:
+      regional-db-b: {condition: service_healthy}
+      s3-b: {condition: service_healthy}
+      kafka-init: {condition: service_completed_successfully}
+
+  storage-c1:
+    extends: {file: common.yaml, service: jvm}
+    image: geo-object-storage/regional-storage-service:local
+    build: {context: ../.., dockerfile: apps/regional-storage-service/Dockerfile}
+    environment:
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: "kafka-a:9092,kafka-b:9092,kafka-c:9092"
+      REGION_ENDPOINTS: "A=https://localhost:18444,B=https://localhost:18445,C=https://localhost:18446"
+      REGION_ID: "C"
+      INSTANCE_ID: "C1"
+      S3_ENDPOINT: "http://s3-c:8333"
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://regional-db-c:5432/regional"
+      SERVICE_CLIENT_ID: "00000000-0000-4000-8000-000000000131"
+    env_file:
+      - ./.local/c-s3.env
+    volumes:
+      - ./.local/regional-c-db-app:/run/config/spring.datasource.password:ro
+      - ./.local/C1-client-secret:/run/secrets/client-secret:ro
+    depends_on:
+      regional-db-c: {condition: service_healthy}
+      s3-c: {condition: service_healthy}
+      kafka-init: {condition: service_completed_successfully}
+
+  regional-b:
+    extends: {file: common.yaml, service: proxy}
+    environment:
+      UPSTREAM_SERVERS: "server storage-b1:8080 resolve; server storage-b2:8080 resolve;"
+    ports:
+      - "127.0.0.1:18445:443"
+    depends_on:
+      storage-b1: {condition: service_started}
+      storage-b2: {condition: service_started}
+
+  regional-c:
+    extends: {file: common.yaml, service: proxy}
+    environment:
+      UPSTREAM_SERVERS: "server storage-c1:8080 resolve;"
+    ports:
+      - "127.0.0.1:18446:443"
+    depends_on:
+      storage-c1: {condition: service_started}
+
+volumes:
+  catalog-standby-data:
+  kafka-b-data:
+  kafka-c-data:
+  regional-db-b-data:
+  regional-db-c-data:
+  s3-b-data:
+  s3-c-data:

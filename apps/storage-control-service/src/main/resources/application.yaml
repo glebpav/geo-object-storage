@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: storage-control-service
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true

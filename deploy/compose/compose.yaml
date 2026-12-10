@@ -1,0 +1,177 @@
+name: geo-storage-dev
+services:
+
+  catalog-primary:
+    extends: {file: common.yaml, service: postgres}
+    environment:
+      POSTGRES_DB: "catalog"
+    volumes:
+      - catalog-primary-data:/var/lib/postgresql
+      - ./.local/control-db-app:/run/secrets/db-app:ro
+      - ./.local/control-db-admin:/run/secrets/db-admin:ro
+
+  identity-db:
+    extends: {file: common.yaml, service: postgres}
+    environment:
+      POSTGRES_DB: "identity"
+    volumes:
+      - identity-db-data:/var/lib/postgresql
+      - ./.local/identity-db-app:/run/secrets/db-app:ro
+      - ./.local/identity-db-admin:/run/secrets/db-admin:ro
+
+  regional-db-a:
+    extends: {file: common.yaml, service: postgres}
+    environment:
+      POSTGRES_DB: "regional"
+    volumes:
+      - regional-db-a-data:/var/lib/postgresql
+      - ./.local/regional-a-db-app:/run/secrets/db-app:ro
+      - ./.local/regional-a-db-admin:/run/secrets/db-admin:ro
+
+  kafka-a:
+    extends: {file: common.yaml, service: kafka}
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka-a:9092"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka-a:9093"
+      KAFKA_DEFAULT_REPLICATION_FACTOR: "1"
+      KAFKA_MIN_INSYNC_REPLICAS: "1"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+    volumes:
+      - kafka-a-data:/var/lib/kafka/data
+
+  s3-a:
+    extends: {file: common.yaml, service: s3}
+    env_file:
+      - ./.local/a-s3.env
+    volumes:
+      - s3-a-data:/data
+
+  kafka-init:
+    image: apache/kafka:4.3.1
+    entrypoint: ["/bin/bash", "/opt/geo/topics.sh"]
+    environment:
+      REGIONS: "A"
+      BOOTSTRAP: "kafka-a:9092"
+      REPLICAS: "1"
+      MIN_ISR: "1"
+    volumes:
+      - ./config/topics.sh:/opt/geo/topics.sh:ro
+    depends_on:
+      kafka-a: {condition: service_healthy}
+
+  identity:
+    extends: {file: common.yaml, service: jvm}
+    image: geo-object-storage/identity-service:local
+    build: {context: ../.., dockerfile: apps/identity-service/Dockerfile}
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://identity-db:5432/identity"
+      IDENTITY_CONSOLE_ORIGIN: "https://localhost:18448"
+      IDENTITY_SIGNING_KEY_FILE: "/run/secrets/signing-key.pem"
+      IDENTITY_CLIENTS_FILE: "/run/secrets/clients.tsv"
+      IDENTITY_ADMIN_PASSWORD_FILE: "/run/secrets/admin-password"
+    volumes:
+      - ./.local/identity-db-app:/run/config/spring.datasource.password:ro
+      - ./.local/signing-key.pem:/run/secrets/signing-key.pem:ro
+      - ./.local/identity-clients.tsv:/run/secrets/clients.tsv:ro
+      - ./.local/admin-password:/run/secrets/admin-password:ro
+    depends_on:
+      identity-db: {condition: service_healthy}
+
+  control-a:
+    extends: {file: common.yaml, service: jvm}
+    image: geo-object-storage/storage-control-service:local
+    build: {context: ../.., dockerfile: apps/storage-control-service/Dockerfile}
+    environment:
+      BOOTSTRAP_ADMIN_ID: 00000000-0000-4000-8000-000000000001
+      REGION_CLIENTS: "A:00000000-0000-4000-8000-000000000111:00000000-0000-4000-8000-000000000211"
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://catalog-primary:5432/catalog"
+      SERVICE_CLIENT_ID: "00000000-0000-4000-8000-000000000101"
+    volumes:
+      - ./.local/control-db-app:/run/config/spring.datasource.password:ro
+      - ./.local/control-a-client-secret:/run/secrets/client-secret:ro
+    depends_on:
+      catalog-primary: {condition: service_healthy}
+      kafka-init: {condition: service_completed_successfully}
+
+  storage-a1:
+    extends: {file: common.yaml, service: jvm}
+    image: geo-object-storage/regional-storage-service:local
+    build: {context: ../.., dockerfile: apps/regional-storage-service/Dockerfile}
+    environment:
+      REGION_ID: "A"
+      INSTANCE_ID: "A1"
+      S3_ENDPOINT: "http://s3-a:8333"
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://regional-db-a:5432/regional"
+      SERVICE_CLIENT_ID: "00000000-0000-4000-8000-000000000111"
+    env_file:
+      - ./.local/a-s3.env
+    volumes:
+      - ./.local/regional-a-db-app:/run/config/spring.datasource.password:ro
+      - ./.local/A1-client-secret:/run/secrets/client-secret:ro
+    depends_on:
+      regional-db-a: {condition: service_healthy}
+      s3-a: {condition: service_healthy}
+      kafka-init: {condition: service_completed_successfully}
+
+  policy:
+    extends: {file: common.yaml, service: jvm}
+    image: geo-object-storage/storage-policy-service:local
+    build: {context: ../.., dockerfile: apps/storage-policy-service/Dockerfile}
+    environment:
+      SERVICE_CLIENT_ID: "00000000-0000-4000-8000-000000000103"
+    volumes:
+      - ./.local/policy-client-secret:/run/secrets/client-secret:ro
+    depends_on:
+      kafka-init: {condition: service_completed_successfully}
+
+  console:
+    image: geo-object-storage/admin-console:local
+    build: {context: ../.., dockerfile: apps/admin-console/Dockerfile}
+
+  control:
+    extends: {file: common.yaml, service: proxy}
+    environment:
+      UPSTREAM_SERVERS: "server control-a:8080 resolve;"
+    ports:
+      - "127.0.0.1:18443:443"
+    depends_on:
+      control-a: {condition: service_started}
+
+  regional-a:
+    extends: {file: common.yaml, service: proxy}
+    environment:
+      UPSTREAM_SERVERS: "server storage-a1:8080 resolve;"
+    ports:
+      - "127.0.0.1:18444:443"
+    depends_on:
+      storage-a1: {condition: service_started}
+
+  identity-public:
+    extends: {file: common.yaml, service: proxy}
+    environment:
+      UPSTREAM_SERVERS: "server identity:8080 resolve;"
+    ports:
+      - "127.0.0.1:18447:443"
+    depends_on:
+      identity: {condition: service_started}
+
+  console-public:
+    extends: {file: common.yaml, service: proxy}
+    environment:
+      UPSTREAM_SERVERS: "server console:80 resolve;"
+    ports:
+      - "127.0.0.1:18448:443"
+    depends_on:
+      console: {condition: service_started}
+
+volumes:
+  catalog-primary-data:
+  identity-db-data:
+  regional-db-a-data:
+  kafka-a-data:
+  s3-a-data:

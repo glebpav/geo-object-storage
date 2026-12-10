@@ -1,0 +1,30 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-create-region
+      author: geo-object-storage
+      changes:
+        - createTable:
+            tableName: region
+            columns:
+              - column:
+                  name: id
+                  type: text
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+              - column:
+                  name: endpoint
+                  type: text
+                  constraints:
+                    nullable: false
+                    unique: true
+              - column:
+                  name: state
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: membership_revision
+                  type: bigint
+                  constraints:
+                    nullable: false
