@@ -12,12 +12,17 @@ public final class ControlPostgresFixture implements AutoCloseable {
     public final JdbcClient jdbcClient;
     public final TransactionTemplate transactionTemplate;
     private final JdbcClient admin;
+    private final DriverManagerDataSource database;
     private final String schema = "control_test_" + UUID.randomUUID().toString().replace(
             "-",
             ""
     );
 
     public ControlPostgresFixture() throws Exception {
+        this("db.changelog-master");
+    }
+
+    public ControlPostgresFixture(String... changes) throws Exception {
         String url = System.getenv("SCHEDULER_TEST_JDBC_URL");
         String password = System.getenv("SCHEDULER_TEST_DB_PASSWORD");
         admin = JdbcClient.create(new DriverManagerDataSource(
@@ -26,7 +31,7 @@ public final class ControlPostgresFixture implements AutoCloseable {
                 password
         ));
         admin.sql("CREATE SCHEMA " + schema).update();
-        var database = new DriverManagerDataSource(
+        database = new DriverManagerDataSource(
                 url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                 "postgres",
                 password
@@ -34,14 +39,18 @@ public final class ControlPostgresFixture implements AutoCloseable {
         jdbcClient = JdbcClient.create(database);
         transactionTemplate = new TransactionTemplate(new DataSourceTransactionManager(database));
         try {
-            var migration = new SpringLiquibase();
-            migration.setDataSource(database);
-            migration.setChangeLog("classpath:/db/changelog/db.changelog-master.yaml");
-            migration.afterPropertiesSet();
+            for (String change : changes) migrate(change);
         } catch (Exception failure) {
             close();
             throw failure;
         }
+    }
+
+    public void migrate(String change) throws Exception {
+        var migration = new SpringLiquibase();
+        migration.setDataSource(database);
+        migration.setChangeLog("classpath:/db/changelog/" + change + ".yaml");
+        migration.afterPropertiesSet();
     }
 
     @Override

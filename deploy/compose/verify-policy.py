@@ -56,8 +56,10 @@ def main():
     criteria=f"revision_id='{revision}' AND class_id='{storage_class}'"
     until("SELECT count(*) FROM evaluation_job WHERE "+criteria,'1')
     job=uuid.UUID(sql("SELECT job_id FROM evaluation_job WHERE "+criteria))
-    sql(f"""INSERT INTO outbox(id,destination,partition_key,payload,created_at)
-        VALUES (gen_random_uuid(),'model.jobs','{job}','{{"jobId":"{job}"}}',now())""")
+    delivery = f"destination='model.jobs' AND partition_key='{job}'"
+    until(f"SELECT count(*) FROM outbox WHERE {delivery} AND published_at IS NOT NULL", "1")
+    sql(f"UPDATE outbox SET published_at=NULL,created_at=now() WHERE {delivery}")
+    until(f"SELECT count(*) FROM outbox WHERE {delivery} AND published_at IS NOT NULL", "1")
     until(f"select count(*) from policy_plan where job_id='{job}'",'1')
     until(f"select string_agg(target_region,',' order by target_region) from policy_step where kind='COPY' and plan_id=(select id from policy_plan where job_id='{job}')","A,B")
     print("PASS: one immutable snapshot/plan after duplicate job, initial copy C, minimum three selects both A and B.")

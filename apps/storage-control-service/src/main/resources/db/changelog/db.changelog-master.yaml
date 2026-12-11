@@ -42,5 +42,8 @@ databaseChangeLog:
       file: 014-region-recovery.yaml
       relativeToChangelogFile: true
   - include:
+      file: 025-merge-job-deliveries.yaml
+      relativeToChangelogFile: true
+  - include:
       file: 026-evaluation-delivery.yaml
       relativeToChangelogFile: true

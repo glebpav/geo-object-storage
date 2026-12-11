@@ -1,0 +1,23 @@
+databaseChangeLog:
+  - changeSet:
+      id: 025-merge-legacy-job-retries
+      author: geo-object-storage
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - indexExists:
+                indexName: model_job_delivery
+                tableName: outbox
+      changes:
+        - sql:
+            sql: |
+              LOCK TABLE outbox IN SHARE ROW EXCLUSIVE MODE;
+              WITH retries AS (
+                SELECT id,row_number() OVER (
+                    PARTITION BY partition_key
+                    ORDER BY published_at DESC NULLS FIRST,created_at,id
+                ) AS delivery_number
+                FROM outbox WHERE destination='model.jobs'
+              )
+              DELETE FROM outbox USING retries
+              WHERE outbox.id=retries.id AND retries.delivery_number>1;
