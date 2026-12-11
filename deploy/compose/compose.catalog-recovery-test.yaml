@@ -1,0 +1,51 @@
+services:
+  catalog-primary:
+    environment: {CATALOG_REPLICATION: "true"}
+    command: ["postgres","-c","archive_mode=on","-c","archive_command=test -f /evidence/wal/%f || cp %p /evidence/wal/%f","-c","synchronous_standby_names="]
+    volumes:
+      - ./.local/replication-password:/run/secrets/replication-password:ro
+  catalog-standby:
+    image: postgres:18.6
+    entrypoint: ["/standby.sh"]
+    environment: {REPLICATION_UPSTREAM: restored}
+    volumes:
+      - recovery-final-standby:/var/lib/postgresql
+      - ./config/start-standby.sh:/standby.sh:ro
+      - ./.local/replication-password:/run/secrets/replication-password:ro
+    healthcheck:
+      test: ["CMD","pg_isready","-h","127.0.0.1"]
+      interval: 2s
+      retries: 45
+  restored:
+    environment: {RECOVERY_TARGET_NAME: "final_catalog"}
+  restored-stale:
+    image: postgres:18.6
+    entrypoint: ["/bin/sh", "/restore-base.sh"]
+    environment: {RECOVERY_TARGET_NAME: "stale_catalog"}
+    volumes:
+      - recovery-evidence:/evidence:ro
+      - recovered-stale:/restore
+      - ./config/restore-base.sh:/restore-base.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1"]
+      interval: 2s
+      retries: 45
+  regional-db-b:
+    extends: {file: common.yaml, service: postgres}
+    environment: {POSTGRES_DB: regional}
+    volumes:
+      - recovery-region-b:/var/lib/postgresql
+      - ./.local/regional-b-db-app:/run/secrets/db-app:ro
+      - ./.local/regional-b-db-admin:/run/secrets/db-admin:ro
+  regional-db-c:
+    extends: {file: common.yaml, service: postgres}
+    environment: {POSTGRES_DB: regional}
+    volumes:
+      - recovery-region-c:/var/lib/postgresql
+      - ./.local/regional-c-db-app:/run/secrets/db-app:ro
+      - ./.local/regional-c-db-admin:/run/secrets/db-admin:ro
+volumes:
+  recovery-final-standby:
+  recovered-stale:
+  recovery-region-b:
+  recovery-region-c:

@@ -1,0 +1,25 @@
+# Use this overlay for all application starts during/after a catalog recovery.
+x-fence: &fence
+  entrypoint: ["/bin/sh","/opt/recovery-entry.sh"]
+  volumes:
+    - ./config/catalog-recovery-entry.sh:/opt/recovery-entry.sh:ro
+    - ${CATALOG_FENCE_DIR:?select this project external incident directory}:/run/catalog-fence:ro
+x-java: &java
+  <<: *fence
+  command: ["java","-jar","/app/service.jar"]
+x-control: &control
+  <<: *java
+  environment:
+    GEO_CATALOG_WRITER: ${CATALOG_WRITER:-catalog-primary}
+    SPRING_DATASOURCE_URL: jdbc:postgresql://${CATALOG_WRITER:-catalog-primary}:5432/catalog?targetServerType=primary
+x-region: &region
+  <<: *fence
+  command: ["/app/start.sh"]
+services:
+  control-a: *control
+  control-b: *control
+  policy: *java
+  storage-a1: *region
+  storage-b1: *region
+  storage-b2: *region
+  storage-c1: *region
