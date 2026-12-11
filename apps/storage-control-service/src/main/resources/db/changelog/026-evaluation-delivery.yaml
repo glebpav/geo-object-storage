@@ -1,0 +1,11 @@
+databaseChangeLog:
+  - changeSet:
+      id: 026-evaluation-delivery
+      author: geo-object-storage
+      changes:
+        - sql:
+            sql: |
+              CREATE UNIQUE INDEX model_job_delivery ON outbox(partition_key)
+                WHERE destination='model.jobs';
+              CREATE INDEX evaluation_job_unfinished ON evaluation_job(requested_at,job_id)
+                WHERE state IN ('QUEUED','RUNNING');

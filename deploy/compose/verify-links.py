@@ -39,7 +39,7 @@ def main():
     query = urllib.parse.urlencode({"key": key})
     grant = CENTER + path + "/grants/" + SUBJECT + "/"
     for role in ("EDITOR", "SHARE"):
-        probe.request(grant + role, method="PUT", headers=admin)
+        probe.request(grant + role + "?requestId=" + str(uuid.uuid4()), method="PUT", headers=admin)
     for _ in range(120):
         if probe.request(REGIONS[1]+path+"/access?action=WRITE", headers=author, expect=(204,403))[0] == 204:
             break
@@ -88,7 +88,7 @@ def main():
     wait_operation(revocation)
     protected_get(probe, original, (403,))
     protected_get(probe, location, (403,))
-    probe.request(grant+"SHARE", method="PUT", headers=admin)
+    probe.request(grant+"SHARE?requestId="+str(uuid.uuid4()), method="PUT", headers=admin)
     protected_get(probe, original, (403,))
     reissued = issue(300)
     assert reissued != original

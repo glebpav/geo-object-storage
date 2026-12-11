@@ -32,7 +32,7 @@ class GetObjectUseCaseTest {
         var order = inOrder(accessRules, readAuthority, readCatalog);
         order.verify(accessRules).require(bucket, subject, AccessRules.Action.READ);
         order.verify(readAuthority).resolve(bucket, key);
-        order.verify(readCatalog).apply(record);
+        order.verify(readCatalog).refresh(record);
         order.verify(readCatalog).admit(bucket, key, subject, null, null, null);
     }
 
@@ -43,6 +43,6 @@ class GetObjectUseCaseTest {
         verifyNoInteractions(readAuthority);
         when(readAuthority.resolve(bucket, key)).thenReturn(record);
         getObjectUseCase.execute(bucket, key, subject, true, null, null, null);
-        verify(readCatalog).apply(record);
+        verify(readCatalog).refresh(record);
     }
 }

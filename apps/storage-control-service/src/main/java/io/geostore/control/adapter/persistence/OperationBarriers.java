@@ -83,8 +83,28 @@ public class OperationBarriers implements BarrierAcknowledgements {
         finish(operation);
     }
 
+    void followPendingRestriction(UUID operation) {
+        // Both the subscriber and finish lock the original operation before touching a follower.
+        jdbcClient.sql("""
+                WITH pending AS (
+                    SELECT original.id FROM catalog_operation requested
+                    JOIN catalog_operation original ON original.bucket_id=requested.bucket_id
+                        AND original.kind=requested.kind AND original.object_key=requested.object_key
+                    JOIN operation_barrier barrier ON barrier.id=original.id
+                    WHERE requested.id=:id AND original.status='PENDING'
+                    ORDER BY barrier.revision DESC LIMIT 1 FOR UPDATE OF original
+                )
+                UPDATE catalog_operation SET follows_barrier_id=(SELECT id FROM pending),
+                    status=CASE WHEN EXISTS (SELECT FROM pending) THEN 'PENDING' ELSE 'SUCCEEDED' END
+                WHERE id=:id
+                """).param(
+                    "id",
+                    operation
+                ).update();
+    }
+
     private void finish(UUID operation) {
-        jdbcClient
+        int completed = jdbcClient
                 .sql(
                         """
                         UPDATE catalog_operation SET status='SUCCEEDED' WHERE id=? AND status='PENDING'
@@ -95,5 +115,10 @@ public class OperationBarriers implements BarrierAcknowledgements {
                     operation
                 )
                 .update();
+        if (completed > 0) {
+            jdbcClient.sql("""
+                    UPDATE catalog_operation SET status='SUCCEEDED' WHERE follows_barrier_id=? AND status='PENDING'
+                    """).param(operation).update();
+        }
     }
 }

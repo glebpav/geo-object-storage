@@ -112,7 +112,7 @@ try {
   await page.getByRole('button', { name: 'Назначить роль' }).click()
   await page.getByText('Назначение сохранено в основном каталоге.').waitFor()
   const grant = async (role) => {
-    const r = await call(center + path + '/grants/' + subject + '/' + role, 'PUT', bearer(application))
+    const r = await call(center + path + '/grants/' + subject + '/' + role + '?requestId=' + randomUUID(), 'PUT', bearer(application))
     assert.equal(r.status, 200)
   }
   await grant('OPERATOR')
@@ -213,6 +213,11 @@ try {
   const region = 'D-' + suffix
   await page.getByLabel('Регион', { exact: true }).fill(region)
   await page.getByLabel('Публичный HTTPS-адрес').fill('https://' + region.toLowerCase() + '.example.test')
+  await page.getByLabel('Соседний регион').selectOption('A')
+  await page.getByLabel('Задержка ' + region + ' → A, мс').fill('45')
+  await page.getByLabel('Цена передачи ' + region + ' → A за ГБ').fill('0.018')
+  await page.getByLabel('Задержка A → ' + region + ', мс').fill('40')
+  await page.getByLabel('Цена передачи A → ' + region + ' за ГБ').fill('0.015')
   const register = page.waitForResponse(
     (r) => new URL(r.url()).pathname === '/v1/admin/regions' && r.request().method() === 'POST',
   )

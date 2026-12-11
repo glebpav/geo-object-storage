@@ -109,7 +109,7 @@ def main():
     for region in REGIONS:
         probe.request(region + permission, headers=service, expect=(403,))
         probe.request(region + permission, expect=(401,))
-    probe.request(f"{CENTER}/v1/buckets/{bucket}/grants/{SERVICE_SUBJECT}/EDITOR",
+    probe.request(f"{CENTER}/v1/buckets/{bucket}/grants/{SERVICE_SUBJECT}/EDITOR?requestId={uuid.uuid4()}",
                   method="PUT", headers=admin)
     for region in REGIONS:
         deadline = time.monotonic() + 30

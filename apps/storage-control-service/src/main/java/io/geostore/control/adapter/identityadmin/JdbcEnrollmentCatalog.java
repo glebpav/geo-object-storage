@@ -7,6 +7,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.UUID;
@@ -54,7 +55,7 @@ public class JdbcEnrollmentCatalog implements EnrollmentCatalog {
     @Override
     @Transactional
     public void addRegion(Request request) {
-        jdbcClient
+        int created = jdbcClient
                 .sql(
                         "INSERT INTO region(id,endpoint,state,membership_revision) VALUES"
                                 + " (?,?,'JOINING',1) ON CONFLICT DO NOTHING")
@@ -95,6 +96,70 @@ public class JdbcEnrollmentCatalog implements EnrollmentCatalog {
                 .optional()
                 .isEmpty()) {
             throw new IllegalArgumentException("A new region requires initial model inputs");
+        }
+        for (var link : request.links().stream().sorted(Comparator.comparing(PeerLink::peerRegion)).toList()) {
+            String peer = link.peerRegion();
+            if (request.regionId().equals(peer) || jdbcClient.sql("SELECT id FROM region WHERE id=?")
+                    .param(peer).query(String.class).optional().isEmpty()) {
+                throw new IllegalArgumentException("Unknown peer region or self-link");
+            }
+            // Take both directed rows in the same order even when the other endpoint registers the pair.
+            boolean outboundFirst = request.regionId().compareTo(peer) < 0;
+            String first = outboundFirst ? request.regionId() : peer;
+            String second = outboundFirst ? peer : request.regionId();
+            addLink(
+                first,
+                second,
+                outboundFirst ? link.outbound() : link.inbound()
+            );
+            addLink(
+                second,
+                first,
+                outboundFirst ? link.inbound() : link.outbound()
+            );
+        }
+        if (created > 0 || request.instanceName() == null) {
+            boolean isolated = jdbcClient.sql("""
+                    SELECT EXISTS(SELECT 1 FROM region WHERE id<>:id)
+                       AND NOT EXISTS(
+                           SELECT 1 FROM model_link outgoing
+                           JOIN model_link incoming ON incoming.source=outgoing.destination
+                               AND incoming.destination=outgoing.source
+                           JOIN region peer ON peer.id=outgoing.destination
+                           WHERE outgoing.source=:id AND peer.id<>:id)
+                    """).param(
+                        "id",
+                        request.regionId()
+                    ).query(Boolean.class).single();
+            if (isolated) throw new IllegalArgumentException("At least one configured peer is required");
+        }
+    }
+
+    private void addLink(
+        String source,
+        String destination,
+        NetworkEstimate estimate
+    ) {
+        int inserted = jdbcClient.sql("""
+                INSERT INTO model_link(source,destination,latency_ms,transfer_price)
+                VALUES (?,?,?,?)
+                ON CONFLICT(source,destination) DO NOTHING
+                """).params(
+                    source,
+                    destination,
+                    estimate.latencyMs(),
+                    estimate.transferCostPerGb()
+                ).update();
+        if (inserted == 0 && jdbcClient.sql("""
+                SELECT 1 FROM model_link
+                WHERE source=? AND destination=? AND latency_ms=? AND transfer_price=?
+                """).params(
+                    source,
+                    destination,
+                    estimate.latencyMs(),
+                    estimate.transferCostPerGb()
+                ).query(Integer.class).optional().isEmpty()) {
+            throw new Conflict();
         }
     }
 
@@ -198,7 +263,11 @@ public class JdbcEnrollmentCatalog implements EnrollmentCatalog {
         return jdbcClient
                 .sql(
                         """
-                        SELECT r.id,r.endpoint,r.state,r.membership_revision,i.id AS subject,i.client_id
+                        SELECT r.id,r.endpoint,r.state,r.membership_revision,i.id AS subject,i.client_id,
+                               ARRAY(SELECT ml.destination FROM model_link ml
+                                   JOIN model_link back ON back.source=ml.destination AND back.destination=ml.source
+                                   JOIN region peer ON peer.id=ml.destination
+                                   WHERE ml.source=r.id ORDER BY ml.destination) AS peers
                         FROM region r LEFT JOIN region_instance i ON i.region_id=r.id ORDER BY r.id,i.id
                         """)
                 .query(
@@ -214,6 +283,7 @@ public class JdbcEnrollmentCatalog implements EnrollmentCatalog {
                                                 rs.getString("endpoint"),
                                                 rs.getString("state"),
                                                 rs.getLong("membership_revision"),
+                                                List.of((String[]) rs.getArray("peers").getArray()),
                                                 new ArrayList<>()
                                             );
                                     regions.put(

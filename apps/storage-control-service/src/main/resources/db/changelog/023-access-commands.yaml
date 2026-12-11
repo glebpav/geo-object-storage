@@ -1,0 +1,12 @@
+databaseChangeLog:
+  - changeSet:
+      id: 023-access-commands
+      author: geo-object-storage
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE catalog_operation
+                ADD COLUMN result_acl_revision bigint,
+                ADD COLUMN follows_barrier_id uuid REFERENCES operation_barrier(id);
+              CREATE INDEX pending_barrier_followers ON catalog_operation(follows_barrier_id)
+                WHERE follows_barrier_id IS NOT NULL AND status='PENDING';

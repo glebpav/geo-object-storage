@@ -23,14 +23,16 @@ class GrantController {
         @AuthenticationPrincipal Jwt jwt,
         @PathVariable UUID bucketId,
         @PathVariable UUID subject,
-        @PathVariable String role
+        @PathVariable String role,
+        @RequestParam UUID requestId
     ) {
         long revision =
                 grantBucketRoleUseCase.execute(
                     bucketId,
                     UUID.fromString(jwt.getSubject()),
                     subject,
-                    role
+                    role,
+                    requestId
                 );
         return Map.of(
             "revision",

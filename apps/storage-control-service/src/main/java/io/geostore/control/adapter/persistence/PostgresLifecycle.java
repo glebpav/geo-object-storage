@@ -20,6 +20,7 @@ import java.util.UUID;
 public class PostgresLifecycle implements Lifecycle {
     private final JdbcClient jdbcClient;
     private final ObjectPublications objectPublications;
+    private final CatalogCommands catalogCommands;
     private final CatalogRoutes catalogRoutes;
     private final OperationBarriers operationBarriers;
     private final CatalogOutbox catalogOutbox;
@@ -27,12 +28,14 @@ public class PostgresLifecycle implements Lifecycle {
     public PostgresLifecycle(
         JdbcClient jdbcClient,
         ObjectPublications objectPublications,
+        CatalogCommands catalogCommands,
         CatalogRoutes catalogRoutes,
         OperationBarriers operationBarriers,
         CatalogOutbox catalogOutbox
     ) {
         this.jdbcClient = jdbcClient;
         this.objectPublications = objectPublications;
+        this.catalogCommands = catalogCommands;
         this.catalogRoutes = catalogRoutes;
         this.operationBarriers = operationBarriers;
         this.catalogOutbox = catalogOutbox;
@@ -51,7 +54,7 @@ public class PostgresLifecycle implements Lifecycle {
             bucket,
             "DELETE"
         );
-        UUID op = begin(
+        UUID op = catalogCommands.begin(
             owner,
             bucket,
             key,
@@ -138,12 +141,11 @@ public class PostgresLifecycle implements Lifecycle {
         String role,
         UUID request
     ) {
-        require(
-            owner,
+        catalogCommands.lockForBucketAdmin(
             bucket,
-            "BUCKET_ADMIN"
+            owner
         );
-        UUID op = begin(
+        UUID op = catalogCommands.begin(
             owner,
             bucket,
             subject + "/" + role,
@@ -157,11 +159,6 @@ public class PostgresLifecycle implements Lifecycle {
                 request
             ).orElseThrow();
         }
-        jdbcClient
-                .sql("SELECT acl_revision FROM bucket WHERE id=? FOR UPDATE")
-                .param(bucket)
-                .query(Long.class)
-                .single();
         boolean shared = canShare(
             bucket,
             subject
@@ -178,7 +175,7 @@ public class PostgresLifecycle implements Lifecycle {
                         )
                         .update();
         if (changed == 0) {
-            succeed(op);
+            operationBarriers.followPendingRestriction(op);
         } else {
             if (shared && !canShare(
                 bucket,
@@ -244,10 +241,9 @@ public class PostgresLifecycle implements Lifecycle {
         String mode,
         UUID request
     ) {
-        require(
-            owner,
+        catalogCommands.lockForBucketAdmin(
             bucket,
-            "BUCKET_ADMIN"
+            owner
         );
         if (!Set.of(
             "PUBLIC",
@@ -255,7 +251,7 @@ public class PostgresLifecycle implements Lifecycle {
         ).contains(mode)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
-        UUID op = begin(
+        UUID op = catalogCommands.begin(
             owner,
             bucket,
             mode,
@@ -274,7 +270,7 @@ public class PostgresLifecycle implements Lifecycle {
                             )
                             .update();
             if (changed == 0) {
-                succeed(op);
+                operationBarriers.followPendingRestriction(op);
             } else {
                 var event = new HashMap<String, Object>();
                 event.put(
@@ -334,62 +330,6 @@ public class PostgresLifecycle implements Lifecycle {
         );
     }
 
-    private UUID begin(
-        UUID owner,
-        UUID bucket,
-        String key,
-        UUID request,
-        String kind,
-        UUID expected
-    ) {
-        UUID op = UUID.randomUUID();
-        int changed =
-                jdbcClient
-                        .sql(
-                                """
-                                INSERT INTO catalog_operation(id,client_operation_id,owner_id,bucket_id,object_key,kind,expected_revision_id,
-                                  status,content_fingerprint,created_at) VALUES (?,?,?,?,?,?,?,'NEW','',now())
-                                ON CONFLICT(owner_id,client_operation_id) DO NOTHING
-                                """)
-                        .params(
-                            op,
-                            request,
-                            owner,
-                            bucket,
-                            key,
-                            kind,
-                            expected
-                        )
-                        .update();
-        if (changed == 0) {
-            boolean same =
-                    jdbcClient
-                            .sql(
-                                    """
-                                    SELECT bucket_id=? AND object_key=? AND kind=? AND expected_revision_id IS NOT DISTINCT FROM ?
-                                    FROM catalog_operation WHERE owner_id=? AND client_operation_id=?
-                                    """)
-                            .params(
-                                bucket,
-                                key,
-                                kind,
-                                expected,
-                                owner,
-                                request
-                            )
-                            .query(Boolean.class)
-                            .single();
-            if (!same) {
-                throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Different operation parameters"
-                );
-            }
-            return null;
-        }
-        return op;
-    }
-
     private boolean canShare(
         UUID bucket,
         UUID subject
@@ -427,12 +367,5 @@ public class PostgresLifecycle implements Lifecycle {
                 .single()) {
             throw new AccessDeniedException("Missing bucket permission");
         }
-    }
-
-    private void succeed(UUID op) {
-        jdbcClient
-                .sql("UPDATE catalog_operation SET status='SUCCEEDED' WHERE id=?")
-                .param(op)
-                .update();
     }
 }

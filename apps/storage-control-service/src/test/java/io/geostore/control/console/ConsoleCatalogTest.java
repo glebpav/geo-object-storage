@@ -302,6 +302,12 @@ class ConsoleCatalogTest {
                 .sql("INSERT INTO system_grant VALUES (?,'MANAGE_REGIONS')")
                 .param(admin)
                 .update();
+        jdbcClient.sql("INSERT INTO region VALUES ('A','https://a.example','SERVING',1) ON CONFLICT DO NOTHING")
+                .update();
+        var estimate = new EnrollmentCatalog.NetworkEstimate(
+            40d,
+            0.015
+        );
         var request =
                 new EnrollmentCatalog.Request(
                     registration,
@@ -313,7 +319,12 @@ class ConsoleCatalogTest {
                         0.5,
                         0.98,
                         1
-                    )
+                    ),
+                    List.of(new EnrollmentCatalog.PeerLink(
+                        "A",
+                        estimate,
+                        estimate
+                    ))
                 );
         enrollmentCatalog.begin(request);
         enrollmentCatalog.begin(request);

@@ -42,7 +42,7 @@ public class GetObjectUseCase {
             bucketId,
             key
         )) {
-            readCatalog.apply(readAuthority.resolve(
+            readCatalog.refresh(readAuthority.resolve(
                 bucketId,
                 key
             ));

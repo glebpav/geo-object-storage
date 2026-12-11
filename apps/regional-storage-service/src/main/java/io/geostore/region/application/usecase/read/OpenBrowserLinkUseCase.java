@@ -30,7 +30,7 @@ public class OpenBrowserLinkUseCase {
             grant.bucketId(),
             grant.key()
         )) {
-            readCatalog.apply(readAuthority.resolve(
+            readCatalog.refresh(readAuthority.resolve(
                 grant.bucketId(),
                 grant.key()
             ));

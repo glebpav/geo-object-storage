@@ -66,7 +66,8 @@ public class IdentityAdministration {
             UUID registrationId,
             String instanceName,
             URI endpoint,
-            EnrollmentCatalog.Capacity capacity) {}
+            EnrollmentCatalog.Capacity capacity,
+            List<EnrollmentCatalog.PeerLink> links) {}
 
     @GetMapping("/accounts")
     public Page<IdentityDirectory.Account> accounts(@AuthenticationPrincipal Jwt jwt) {
@@ -116,7 +117,11 @@ public class IdentityAdministration {
         );
     }
 
-    public record NewRegion(String regionId, URI endpoint, EnrollmentCatalog.Capacity capacity) {}
+    public record NewRegion(
+            String regionId,
+            URI endpoint,
+            EnrollmentCatalog.Capacity capacity,
+            List<EnrollmentCatalog.PeerLink> links) {}
 
     @PostMapping("/regions")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -131,7 +136,8 @@ public class IdentityAdministration {
                 region.regionId(),
                 region.endpoint(),
                 null,
-                region.capacity()
+                region.capacity(),
+                region.links()
             )
         );
     }
@@ -156,7 +162,8 @@ public class IdentityAdministration {
                         regionId,
                         request.endpoint(),
                         request.instanceName(),
-                        request.capacity()
+                        request.capacity(),
+                        request.links()
                     )
                 ));
     }

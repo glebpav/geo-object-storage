@@ -18,6 +18,9 @@ databaseChangeLog:
       file: 009-barriers.yaml
       relativeToChangelogFile: true
   - include:
+      file: 023-access-commands.yaml
+      relativeToChangelogFile: true
+  - include:
       file: 011-compression.yaml
       relativeToChangelogFile: true
   - include:
@@ -31,4 +34,7 @@ databaseChangeLog:
       relativeToChangelogFile: true
   - include:
       file: 014-region-recovery.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: 026-evaluation-delivery.yaml
       relativeToChangelogFile: true

@@ -14,12 +14,19 @@ export function Regions() {
   const regions = useResource(administration.regions)
   const [region, setRegion] = useState('')
   const [instance, setInstance] = useState('')
+  const [peer, setPeer] = useState('')
   const [endpoint, setEndpoint] = useState('')
   const [request, setRequest] = useState(() => crypto.randomUUID())
   const [issued, setIssued] = useState<Issued>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [tab, setTab] = useState('regions')
+  const knownRegions = regions.state.mode === 'ready' ? regions.state.value.items : []
+  const registered = knownRegions.find((item) => item.regionId === region)
+  const availablePeers = knownRegions.filter((item) =>
+    item.regionId !== region && !registered?.connectedPeers.includes(item.regionId),
+  )
+  const chosenPeer = availablePeers.some((item) => item.regionId === peer) ? peer : ''
   if (tab === 'routing')
     return (
       <>
@@ -43,6 +50,11 @@ export function Regions() {
                   <small>
                     Экземпляров: {r.instances.length} · Ревизия {r.membershipRevision}
                   </small>
+                  <p>
+                    {r.connectedPeers.length
+                      ? 'Сетевые связи модели: ' + r.connectedPeers.join(', ')
+                      : 'Сетевые связи модели ещё не заданы'}
+                  </p>
                   {r.instances.map((i) => (
                     <details key={i.clientId}>
                       <summary>Экземпляр {i.clientId}</summary>
@@ -73,7 +85,18 @@ export function Regions() {
             cpuCostUnit: Number(form.get('cpu')),
           }
           try {
-            await administration.registerRegion(region, endpoint, capacity)
+            const links = chosenPeer ? [{
+              peerRegion: chosenPeer,
+              outbound: {
+                latencyMs: Number(form.get('outLatency')),
+                transferCostPerGb: Number(form.get('outPrice')),
+              },
+              inbound: {
+                latencyMs: Number(form.get('inLatency')),
+                transferCostPerGb: Number(form.get('inPrice')),
+              },
+            }] : []
+            await administration.registerRegion(region, endpoint, capacity, links)
             regions.retry()
           } catch (failure) {
             setError(failure instanceof Error ? failure.message : 'Регистрация не завершена.')
@@ -134,8 +157,33 @@ export function Regions() {
             </label>
           </div>
         </fieldset>
-        <button type="submit" disabled={busy}>
-          Зарегистрировать регион
+        {availablePeers.length > 0 && (
+          <fieldset>
+            <legend>Сеть для расчёта размещения</legend>
+            <label>
+              Соседний регион
+              <select
+                name="peer"
+                value={chosenPeer}
+                required={!registered?.connectedPeers.length}
+                onChange={(e) => setPeer(e.target.value)}
+              >
+                <option value="">Выберите регион</option>
+                {availablePeers.map((item) => (
+                  <option key={item.regionId} value={item.regionId}>{item.regionId}</option>
+                ))}
+              </select>
+            </label>
+            {chosenPeer && (
+              <div className="field-grid" key={region + '/' + chosenPeer}>
+                <LinkInputs direction="out" from={region} to={chosenPeer} />
+                <LinkInputs direction="in" from={chosenPeer} to={region} />
+              </div>
+            )}
+          </fieldset>
+        )}
+        <button type="submit" disabled={busy || regions.state.mode !== 'ready'}>
+          {registered ? 'Сохранить связи региона' : 'Зарегистрировать регион'}
         </button>
       </form>
       <h2>Зарегистрировать экземпляр</h2>
@@ -201,6 +249,21 @@ export function Regions() {
           close={() => setIssued(undefined)}
         />
       )}
+    </>
+  )
+}
+
+function LinkInputs({ direction, from, to }: { direction: string; from: string; to: string }) {
+  return (
+    <>
+      <label>
+        Задержка {from} → {to}, мс
+        <input name={direction + 'Latency'} type="number" required min="0" step="any" />
+      </label>
+      <label>
+        Цена передачи {from} → {to} за ГБ
+        <input name={direction + 'Price'} type="number" required min="0" step="any" />
+      </label>
     </>
   )
 }

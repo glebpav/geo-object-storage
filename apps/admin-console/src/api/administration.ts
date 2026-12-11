@@ -17,11 +17,15 @@ export type Issued = {
   secret?: string
   created: boolean
 }
+type NetworkEstimate = { latencyMs: number; transferCostPerGb: number }
+export type PeerLink = { peerRegion: string; outbound: NetworkEstimate; inbound: NetworkEstimate }
+
 export type Region = {
   regionId: string
   endpoint: string
   state: string
   membershipRevision: number
+  connectedPeers: string[]
   instances: { clientId: string; subjectId: string }[]
 }
 const json = (value: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(value) })
@@ -47,7 +51,8 @@ export const administration = {
     regionId: string,
     endpoint: string,
     capacity: { freeBytes: number; storageCostPerGb: number; availability: number; cpuCostUnit: number },
-  ) => request<void>('/v1/admin/regions', json({ regionId, endpoint, capacity })),
+    links: PeerLink[],
+  ) => request<void>('/v1/admin/regions', json({ regionId, endpoint, capacity, links })),
   regions: (signal: AbortSignal) => request<Items<Region>>('/v1/admin/regions', { signal }),
   enroll: (
     region: string,
@@ -82,14 +87,14 @@ export const administration = {
     ),
   createBucket: (name: string, requestId: string) =>
     request<{ id: string; name: string }>('/v1/buckets', json({ name, requestId })),
-  grant: (bucket: string, subject: string, role: string) =>
-    request<{ revision: number }>(
-      '/v1/buckets/' +
-        encodeURIComponent(bucket) +
-        '/grants/' +
-        encodeURIComponent(subject) +
-        '/' +
-        encodeURIComponent(role),
-      { method: 'PUT' },
-    ),
+  async grant(bucket: string, subject: string, role: string) {
+    const resource =
+      '/v1/buckets/' + encodeURIComponent(bucket) + '/grants/' + encodeURIComponent(subject) + '/' + encodeURIComponent(role)
+    const pending = 'geo.console.pendingGrant.v1:' + resource
+    const requestId = sessionStorage.getItem(pending) ?? crypto.randomUUID()
+    sessionStorage.setItem(pending, requestId)
+    const result = await request<{ revision: number }>(resource + '?requestId=' + requestId, { method: 'PUT' })
+    if (sessionStorage.getItem(pending) === requestId) sessionStorage.removeItem(pending)
+    return result
+  },
 }

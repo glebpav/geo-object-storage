@@ -2,6 +2,7 @@
 """Start D1 then D2 in a named, disposable three-region deployment. Leaves D serving until the demo is shut down."""
 
 import argparse
+import gzip
 import json
 import runpy
 import subprocess
@@ -195,6 +196,44 @@ def main():
         )["revisionId"]
         == revision
     )
+    key = "placement.bin"
+    a = shared["REGIONS"][0]
+    request = urllib.request.Request(
+        a + path + "/object?key=" + key,
+        method="PUT",
+        headers={**auth, "X-Operation-Id": str(uuid.uuid4()), "Content-Type": "application/octet-stream"},
+        data=content,
+    )
+    with api.client.open(request, timeout=15) as reply:
+        placed_revision = json.load(reply)["revisionId"]
+    _, _, raw_class = api.request(
+        center + "/v1/admin/storage-classes",
+        method="POST",
+        headers=auth,
+        expect=(201,),
+        payload={
+            "name": "two-regions-" + uuid.uuid4().hex,
+            "minReplicas": 2, "maxReplicas": 2, "allowedRegions": ["A", "D"], "demandProfile": {},
+        },
+    )
+    api.request(
+        center + path + "/storage-class?key=" + key,
+        method="PUT",
+        headers=auth,
+        payload={"expectedRevision": placed_revision, "classId": json.loads(raw_class)["id"]},
+        expect=(204,),
+    )
+
+    def ready_regions():
+        result = json.loads(api.request(center + path + "/placement?key=" + key, headers=auth)[2])
+        return result["revisionId"] == placed_revision and {r["regionId"] for r in result["replicas"]} == {"A", "D"}
+
+    until("registered copies in A and D", ready_regions)
+    _, headers, copied = api.request(d + path + "/object?key=" + key + "&refresh=true", headers=auth)
+    if headers["X-Profile"] == "GZIP":
+        copied = gzip.decompress(copied)
+    assert headers["X-Revision-Id"] == placed_revision and copied == content
+    print("PASS: the model placed the second required copy in the enrolled D and D returned the original bytes.")
     print(
         "PASS: D absent from initial bootstrap, D1 restored and accepted PUT, D2 joined the same database generation, and GET returned the original bytes."
     )

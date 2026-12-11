@@ -111,7 +111,7 @@ def main():
     bucket = bucket["id"]
     path = "/v1/buckets/" + bucket
     subject = common["SERVICE_SUBJECT"]
-    api(CENTER + path + "/grants/" + subject + "/READER", "PUT")
+    api(CENTER + path + "/grants/" + subject + "/READER?requestId=" + str(uuid.uuid4()), "PUT")
     for region in REGIONS:
         until(
             "service role at " + region,

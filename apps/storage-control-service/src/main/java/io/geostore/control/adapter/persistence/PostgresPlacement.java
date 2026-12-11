@@ -203,8 +203,11 @@ public class PostgresPlacement implements Placement {
                                     """
                                     UPDATE object_representation src SET state='RETIRING'
                                     WHERE id=? AND state='READY' AND
-                                      (SELECT count(*) FROM object_representation x WHERE x.revision_id=? AND x.state='READY'
-                                       AND x.id<>src.id) >=
+                                      (SELECT count(*) FROM (
+                                         SELECT g.id FROM object_representation x JOIN region g ON g.id=x.region_id
+                                         WHERE x.revision_id=? AND x.state='READY' AND x.id<>src.id AND g.state='SERVING'
+                                         ORDER BY g.id FOR SHARE OF g
+                                       ) AS serving_copies) >=
                                       (SELECT c.min_replicas FROM object_head h JOIN storage_class_version c ON c.class_id=h.storage_class_id
                                        WHERE h.current_revision_id=? AND c.is_current)
                                     """)
@@ -216,15 +219,22 @@ public class PostgresPlacement implements Placement {
                             .update();
             if (changed > 0) {
                 publishRoute(step);
-            } else if (!"RETIRING".equals(state(step.sourceId()))) {
-                cancel(id);
-                return ticket(
-                    step,
-                    0,
-                    null,
-                    null,
-                    true
-                );
+            } else {
+                String sourceState = state(step.sourceId());
+                if ("READY".equals(sourceState)) {
+                    // Membership can recover; keep the step eligible for redelivery.
+                    return null;
+                }
+                if (!"RETIRING".equals(sourceState)) {
+                    cancel(id);
+                    return ticket(
+                        step,
+                        0,
+                        null,
+                        null,
+                        true
+                    );
+                }
             }
         } else if (!"READY".equals(state(step.sourceId()))) {
             cancel(id);

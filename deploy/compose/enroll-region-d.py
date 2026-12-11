@@ -50,6 +50,15 @@ def main():
         payload={
             "regionId": "D",
             "endpoint": ORIGIN,
+            # Explicit fixture estimates for the demo network in the same units as A/B/C.
+            "links": [
+                {
+                    "peerRegion": peer,
+                    "outbound": {"latencyMs": latency, "transferCostPerGb": price},
+                    "inbound": {"latencyMs": latency, "transferCostPerGb": price},
+                }
+                for peer, latency, price in [("A", 45, 0.018), ("B", 60, 0.017), ("C", 80, 0.02)]
+            ],
             "capacity": {
                 "freeBytes": 100000000000,
                 "storageCostPerGb": 0.02,

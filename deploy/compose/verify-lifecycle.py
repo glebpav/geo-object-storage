@@ -36,7 +36,7 @@ def main():
     obj=path+'/object?key=report'
     subject=access['SERVICE_SUBJECT']
     grant=path+'/grants/'+subject+'/READER'
-    probe.request(center+grant,method='PUT',headers=owner)
+    probe.request(center+grant+'?requestId='+str(uuid.uuid4()),method='PUT',headers=owner)
     def wait_access(region,headers,code):
         for _ in range(200):
             actual=probe.request(region+path+'/access?action=READ',headers=headers,expect=(204,403,502,503))[0]

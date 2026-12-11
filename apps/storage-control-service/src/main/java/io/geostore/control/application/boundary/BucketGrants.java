@@ -7,6 +7,7 @@ public interface BucketGrants {
             UUID bucket,
             UUID actor,
             UUID subject,
-            String role
+            String role,
+            UUID requestId
     );
 }

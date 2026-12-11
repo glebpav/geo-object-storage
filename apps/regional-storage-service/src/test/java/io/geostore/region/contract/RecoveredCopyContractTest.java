@@ -16,6 +16,7 @@ import io.geostore.region.domain.model.CatalogRecord;
 
 import liquibase.integration.spring.SpringLiquibase;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -44,6 +45,100 @@ import java.util.*;
 
 @EnabledIfEnvironmentVariable(named = "GEO_CONTRACT_JDBC", matches = ".+")
 class RecoveredCopyContractTest {
+    @Test
+    void authoritativeRefreshRepairsAnEmptyRouteAfterReadmission(@TempDir Path directory) throws Exception {
+        var dataSource = new DriverManagerDataSource(
+            System.getenv("GEO_CONTRACT_JDBC"),
+            "geo_app",
+            Files.readString(Path.of(System.getenv("GEO_CONTRACT_DB_PASSWORD_FILE"))).strip()
+        );
+        var migration = new SpringLiquibase();
+        migration.setDataSource(dataSource);
+        migration.setChangeLog("classpath:db/changelog/db.changelog-master.yaml");
+        migration.afterPropertiesSet();
+        var catalog = new JdbcReadCatalog(
+            JdbcClient.create(dataSource),
+            new ObjectMapper(),
+            (bucketId, subjectId, action) -> {},
+            "A",
+            "A1",
+            new RegionalProcessRun(directory.resolve("run"))
+        );
+        var bucket = UUID.randomUUID();
+        var revision = UUID.randomUUID();
+        var source = new CatalogRecord.Replica(
+            "C",
+            "https://c.invalid",
+            UUID.randomUUID(),
+            "physical-key",
+            "NONE",
+            5,
+            "checksum"
+        );
+        var empty = new CatalogRecord(
+            bucket,
+            "key",
+            revision,
+            4,
+            false,
+            5,
+            "text/plain",
+            "checksum",
+            List.of(),
+            null
+        );
+        var restored = new CatalogRecord(
+            bucket,
+            "key",
+            revision,
+            4,
+            false,
+            5,
+            "text/plain",
+            "checksum",
+            List.of(source),
+            null
+        );
+        var deleted = new CatalogRecord(
+            bucket,
+            "key",
+            null,
+            5,
+            true,
+            0,
+            null,
+            null,
+            List.of(),
+            null
+        );
+        var transactions = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
+        transactions.executeWithoutResult(status -> {
+            status.setRollbackOnly();
+            catalog.apply(empty);
+            assertThat(catalog.hasEntry(
+                bucket,
+                "key"
+            )).isFalse();
+            catalog.refresh(restored);
+            catalog.apply(empty);
+            assertThat(catalog.admit(
+                bucket,
+                "key",
+                UUID.randomUUID(),
+                null,
+                null,
+                null
+            ).record().replicas()).containsExactly(source);
+
+            catalog.apply(deleted);
+            catalog.refresh(restored);
+            assertThat(catalog.hasEntry(
+                bucket,
+                "key"
+            )).isFalse();
+        });
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void emptyDatabaseReplaysLossOrPromotesReturnedBytes(

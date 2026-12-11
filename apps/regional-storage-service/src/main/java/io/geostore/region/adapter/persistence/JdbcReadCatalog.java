@@ -44,6 +44,25 @@ public class JdbcReadCatalog implements ReadCatalog {
     @Override
     @Transactional
     public void apply(CatalogRecord record) {
+        store(
+            record,
+            false
+        );
+    }
+
+    @Override
+    @Transactional
+    public void refresh(CatalogRecord record) {
+        store(
+            record,
+            true
+        );
+    }
+
+    private void store(
+        CatalogRecord record,
+        boolean authoritative
+    ) {
         if (record.bucketId() == null
                 || record.key() == null
                 || record.catalogRevision() < 1
@@ -58,13 +77,18 @@ public class JdbcReadCatalog implements ReadCatalog {
                         ON CONFLICT (bucket_id, object_key) DO UPDATE
                         SET catalog_revision = excluded.catalog_revision, deleted = excluded.deleted, snapshot = excluded.snapshot
                         WHERE route_head.catalog_revision < excluded.catalog_revision
+                           OR (? AND route_head.catalog_revision = excluded.catalog_revision
+                               AND route_head.deleted = excluded.deleted
+                               AND route_head.snapshot->>'revisionId' = excluded.snapshot->>'revisionId'
+                               AND route_head.snapshot IS DISTINCT FROM excluded.snapshot)
                         """)
                 .params(
                     record.bucketId(),
                     record.key(),
                     record.catalogRevision(),
                     record.deleted(),
-                    objectMapper.writeValueAsString(record)
+                    objectMapper.writeValueAsString(record),
+                    authoritative
                 )
                 .update();
     }
@@ -77,7 +101,8 @@ public class JdbcReadCatalog implements ReadCatalog {
         return jdbcClient
                 .sql(
                         """
-                        SELECT EXISTS(SELECT 1 FROM route_head WHERE bucket_id=? AND object_key=? AND NOT deleted)
+                        SELECT EXISTS(SELECT 1 FROM route_head WHERE bucket_id=? AND object_key=? AND NOT deleted
+                                      AND jsonb_array_length(snapshot->'replicas') > 0)
                         """)
                 .params(
                     bucketId,

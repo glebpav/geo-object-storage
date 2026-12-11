@@ -79,7 +79,8 @@ public class JdbcOperationalHistory implements OperationalHistory {
                           SELECT o.client_operation_id AS id,o.status,o.kind AS reason,o.created_at AS at
                           FROM catalog_operation o WHERE (o.owner_id=:actor OR o.bucket_id IN (SELECT bucket_id FROM scopes))
                           AND (:bucket::uuid IS NULL OR o.bucket_id=:bucket) AND (:key::text IS NULL OR o.object_key=:key)
-                          AND (:region::text IS NULL OR EXISTS(SELECT FROM barrier_region b WHERE b.barrier_id=o.id AND b.region_id=:region)
+                          AND (:region::text IS NULL OR EXISTS(SELECT FROM barrier_region b WHERE b.barrier_id=coalesce(o.follows_barrier_id,o.id)
+                              AND b.region_id=:region)
                               OR EXISTS(SELECT FROM object_representation r WHERE r.id=o.representation_id AND r.region_id=:region))
                           UNION ALL
                           SELECT j.job_id,COALESCE(p.state,j.state),j.cause,j.requested_at
@@ -123,7 +124,7 @@ public class JdbcOperationalHistory implements OperationalHistory {
                 jdbcClient
                         .sql(
                                 """
-                                SELECT o.id AS internal_id,o.status,o.kind AS reason,o.owner_id
+                                SELECT coalesce(o.follows_barrier_id,o.id) AS internal_id,o.status,o.kind AS reason,o.owner_id
                                 FROM catalog_operation o WHERE o.client_operation_id=? AND (o.owner_id=? OR EXISTS(
                                   SELECT FROM bucket_grant g WHERE g.bucket_id=o.bucket_id AND g.subject_id=?
                                     AND g.role_key IN ('BUCKET_ADMIN','OPERATOR','PLAN_VIEWER')))

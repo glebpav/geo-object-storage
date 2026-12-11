@@ -30,7 +30,8 @@ public class GrantBucketRoleUseCase {
         UUID bucketId,
         UUID actor,
         UUID subject,
-        String role
+        String role,
+        UUID requestId
     ) {
         if (!ROLES.contains(role)) {
             throw new IllegalArgumentException("Unknown bucket role");
@@ -39,7 +40,8 @@ public class GrantBucketRoleUseCase {
             bucketId,
             actor,
             subject,
-            role
+            role,
+            requestId
         );
     }
 }
