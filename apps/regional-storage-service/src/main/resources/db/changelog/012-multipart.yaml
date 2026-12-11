@@ -1,0 +1,29 @@
+databaseChangeLog:
+  - changeSet:
+      id: 012-regional-multipart
+      author: geo-object-storage
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE multipart_session (
+                id uuid PRIMARY KEY REFERENCES local_representation(id),
+                owner_id uuid NOT NULL,
+                bucket_id uuid NOT NULL,
+                operation_id uuid NOT NULL,
+                attempt_id uuid NOT NULL,
+                source_bytes bigint NOT NULL CHECK(source_bytes > 0),
+                part_bytes integer NOT NULL CHECK(part_bytes > 0),
+                source_checksum text NOT NULL,
+                store_upload_id text,
+                state text NOT NULL CHECK(state IN ('ACTIVE','ASSEMBLING','VERIFIED','CLOSED','ABORTED','INVALID')),
+                touched_at timestamptz NOT NULL DEFAULT now(),
+                UNIQUE(owner_id,bucket_id,operation_id,attempt_id)
+              );
+              CREATE INDEX ix_multipart_sweep ON multipart_session(state,touched_at);
+              CREATE TABLE multipart_part (
+                session_id uuid NOT NULL REFERENCES multipart_session(id),
+                part_number integer NOT NULL CHECK(part_number BETWEEN 1 AND 10000),
+                checksum text NOT NULL,
+                receipt text,
+                PRIMARY KEY(session_id,part_number)
+              );

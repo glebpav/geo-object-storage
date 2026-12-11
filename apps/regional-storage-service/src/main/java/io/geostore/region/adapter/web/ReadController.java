@@ -46,6 +46,7 @@ public class ReadController {
             @PathVariable UUID bucketId,
             @RequestParam String key,
             @RequestParam(defaultValue = "false") boolean refresh,
+            @RequestParam(defaultValue = "false") boolean routeOnly,
             @RequestHeader(value = "X-Expected-Revision", required = false) UUID expectedRevision,
             @RequestHeader(value = "X-Expected-Representation", required = false) UUID expectedRepresentation,
             @RequestHeader(value = "X-Expected-Encoded-Checksum", required = false) String expectedChecksum,
@@ -58,16 +59,18 @@ public class ReadController {
                 expectedRepresentation, expectedChecksum
         );
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
-        if (admission.replica() == null) {
-            response.setHeader("X-Storage-Response", "route");
-            response.setContentType("application/json");
-            objectMapper.writeValue(response.getOutputStream(), PublicRoute.from(admission.record()));
-            return;
-        }
         try {
-            stream(admission, range, response);
+            if (routeOnly || admission.replica() == null) {
+                response.setHeader("X-Storage-Response", "route");
+                response.setContentType("application/json");
+                objectMapper.writeValue(response.getOutputStream(), PublicRoute.from(admission.record()));
+            } else {
+                stream(admission, range, response);
+            }
         } finally {
-            readCatalog.release(admission.readId());
+            if (admission.readId() != null) {
+                readCatalog.release(admission.readId());
+            }
         }
     }
 

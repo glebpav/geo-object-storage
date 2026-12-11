@@ -184,6 +184,32 @@ public final class StorageClient implements AutoCloseable {
         var eligible=directory.regions().stream().map(Region::id).toList();
         String selected=regionSelector.chooseUpload(eligible,directory.recommendedRegion(),size);
         URI region = directory.endpoint(selected);
+        if (size>=16L*1024*1024) {
+            var endpoints=new java.util.ArrayList<URI>();
+            endpoints.add(region);
+            directory.regions().stream().map(Region::endpoint).filter(uri->!uri.equals(region)).forEach(endpoints::add);
+            var uploads=new io.geostore.sdk.transfer.MultipartUploads(httpClient,accessTokenProvider,endpoint->{
+                String id=directory.regions().stream().filter(item->item.endpoint().equals(endpoint))
+                        .map(Region::id).findFirst().orElseThrow();
+                return regionSelector.begin(RegionSelector.Direction.UPLOAD,id);
+            });
+            int partBytes=(int)Math.max(8L*1024*1024, Math.ceilDiv(size,10000L));
+            if (size>128L*1024*1024*10000L) {
+                throw new IOException("Source exceeds supported multipart limit");
+            }
+            var upload=new io.geostore.sdk.transfer.MultipartUploads.Request(bucketId,key,operationId,expectedRevision,contentType);
+            try {
+                var receipt=uploads.put(source,upload,endpoints,partBytes,
+                        id->status(id).map(value->objectMapper.valueToTree(value)));
+                WriteReceipt publication=objectMapper.treeToValue(receipt,WriteReceipt.class);
+                if("SUCCEEDED".equals(publication.status()) || "PENDING".equals(publication.status())) {
+                    probe(directory,bucketId,eligible);
+                }
+                return await(publication);
+            } catch(io.geostore.sdk.transfer.MultipartUploads.UnknownResult unknown) {
+                throw new UnknownWrite(operationId,unknown);
+            }
+        }
         var request = HttpRequest.newBuilder(region.resolve(objectPath(bucketId, key)))
                 .header("Content-Type", contentType)
                 .header("X-Operation-Id", operationId.toString())
@@ -378,6 +404,15 @@ public final class StorageClient implements AutoCloseable {
             }
         }
         throw last == null ? new IOException("No serving copy for object") : last;
+    }
+
+    public void downloadTo(UUID bucketId,String key,Path target) throws IOException,InterruptedException {
+        var bootstrap=directory();
+        var endpoints=new java.util.LinkedHashMap<String,URI>();
+        endpoints.put(bootstrap.recommendedRegion(),bootstrap.endpoint(bootstrap.recommendedRegion()));
+        bootstrap.regions().forEach(region->endpoints.put(region.id(),region.endpoint()));
+        new io.geostore.sdk.transfer.RegionalDownloads(httpClient,accessTokenProvider,regionSelector)
+                .downloadTo(target,bucketId,key,endpoints,List.copyOf(endpoints.keySet()),8*1024*1024);
     }
 
     public URI issueLink(UUID bucketId,String key,Duration ttl) throws IOException,InterruptedException {

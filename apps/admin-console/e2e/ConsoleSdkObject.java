@@ -70,6 +70,16 @@ class ConsoleSdkObject {
                             path,
                             "application/octet-stream"
                         ).revisionId());
+            } else if ("download".equals(args[0])) {
+                sdk.downloadTo(
+                    bucket,
+                    args[3],
+                    path
+                );
+                System.out.println(sdk.stat(
+                    bucket,
+                    args[3]
+                ).revisionId());
             } else {
                 try (var download = sdk.get(
                     bucket,
