@@ -21,6 +21,8 @@ public class PolicyInputs {
     record Copy(String region, UUID representationId, String profile, long encodedBytes) {}
     record Link(String sourceRegion, String targetRegion, double latencyMs, double transferCostPerGb) {}
     record History(String region, long reads, double observedObjectHours) {}
+    record Profile(String code, double ratio, double compressionCpuCost, double decompressionCpuCost,
+                   double decompressionLatencyMs, double complexity) {}
     record Rate(String region, double rate) {}
 
     private final JdbcClient jdbcClient;
@@ -86,8 +88,10 @@ public class PolicyInputs {
         inputs.put("latencySlaMs", config.latencySlaMs());
         inputs.put("availabilityRequirement", config.availabilityRequirement());
         inputs.put("parameters", config.parameters());
-        inputs.put("profiles", List.of(Map.of("code","NONE","ratio",1,"compressionCpuCost",0,"decompressionCpuCost",0,
-                "decompressionLatencyMs",0,"complexity",0)));
+        inputs.put("profiles",jdbcClient.sql("""
+                SELECT code,ratio,compression_cpu_cost AS "compressionCpuCost",decompression_cpu_cost AS "decompressionCpuCost",
+                       decompression_latency_ms AS "decompressionLatencyMs",complexity FROM model_compression_profile ORDER BY code
+                """).query(Profile.class).list());
         return inputs;
     }
 }

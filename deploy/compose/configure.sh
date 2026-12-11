@@ -18,6 +18,7 @@ done
 secret replication-password
 secret admin-password
 [ -f signing-key.pem ] || openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out signing-key.pem
+[ -f link-signing.pem ] || openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out link-signing.pem
 if [ ! -f tls.pem ]; then
     openssl req -x509 -newkey rsa:3072 -sha256 -days 365 -nodes \
         -keyout tls-key.pem -out tls.pem -subj '/CN=localhost' \
@@ -58,5 +59,5 @@ mv -f identity-clients.tmp identity-clients.tsv
 # Container-only file mounts must be readable by the non-root service UID.
 # The surrounding host directory remains accessible only to the current user.
 chmod 700 .
-chmod 444 *-db-admin *-db-app *-client-secret replication-password admin-password signing-key.pem identity-clients.tsv
+chmod 444 *-db-admin *-db-app *-client-secret replication-password admin-password signing-key.pem link-signing.pem identity-clients.tsv
 printf 'Конфигурация подготовлена. Сертификат стенда: %s/tls.pem\n' "$PWD"

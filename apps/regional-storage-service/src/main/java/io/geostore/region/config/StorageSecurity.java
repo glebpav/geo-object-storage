@@ -64,7 +64,11 @@ class StorageSecurity {
         var corsPolicy = new CorsConfiguration();
         corsPolicy.setAllowedOrigins(List.of(consoleOrigin));
         corsPolicy.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        corsPolicy.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Operation-Id", "X-Expected-Revision"));
+        corsPolicy.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Operation-Id", "X-Expected-Revision",
+                "X-Expected-Representation", "X-Expected-Encoded-Checksum", "Range", "X-Logical-Read-Id", "X-Read-Origin"));
+        corsPolicy.setExposedHeaders(List.of("X-Storage-Response", "X-Revision-Id", "X-Representation-Id",
+                "X-Profile", "X-Source-Size", "X-Checksum", "X-Encoded-Length", "X-Encoded-Checksum",
+                "Content-Range", "Content-Disposition"));
         var cors = new UrlBasedCorsConfigurationSource();
         cors.registerCorsConfiguration("/v1/**", corsPolicy);
         var client = manager(issuer, jwks, "geo-storage");
@@ -74,6 +78,7 @@ class StorageSecurity {
                 .authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/public/v1/download").permitAll()
                         .requestMatchers("/v1/**").authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(resource -> resource.authenticationManagerResolver(

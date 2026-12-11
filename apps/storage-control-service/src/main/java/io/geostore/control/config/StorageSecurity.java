@@ -75,6 +75,7 @@ class StorageSecurity {
                 .authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/s/*", "/public/v1/objects", "/public/v1/link-keys").permitAll()
                         .requestMatchers("/internal/**").authenticated()
                         .requestMatchers("/v1/**").authenticated()
                         .anyRequest().denyAll())

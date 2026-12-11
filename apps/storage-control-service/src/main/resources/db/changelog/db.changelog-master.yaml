@@ -17,3 +17,6 @@ databaseChangeLog:
   - include:
       file: 009-barriers.yaml
       relativeToChangelogFile: true
+  - include:
+      file: 011-compression.yaml
+      relativeToChangelogFile: true

@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: 011-calculation-profiles
+      author: geo-object-storage
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE model_compression_profile (
+                code text PRIMARY KEY, ratio double precision NOT NULL CHECK(ratio>0),
+                compression_cpu_cost double precision NOT NULL CHECK(compression_cpu_cost>=0),
+                decompression_cpu_cost double precision NOT NULL CHECK(decompression_cpu_cost>=0),
+                decompression_latency_ms double precision NOT NULL CHECK(decompression_latency_ms>=0),
+                complexity double precision NOT NULL CHECK(complexity>=0));
+              INSERT INTO model_compression_profile VALUES ('NONE',1,0,0,0,0),('GZIP',2,0.1,0.1,1,1);

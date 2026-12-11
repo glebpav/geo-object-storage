@@ -335,13 +335,15 @@ public final class StorageClient implements AutoCloseable {
                     try {
                         var headers = response.headers();
                         String profile = headers.firstValue("X-Profile").orElseThrow();
-                        if (!profile.equals("NONE")) {
+                        if (!profile.equals("NONE") && !profile.equals("GZIP")) {
                             throw new IOException("Unsupported storage profile " + profile);
                         }
+                        var wire=measured(body,transfer,Long.parseLong(headers.firstValue("X-Encoded-Length").orElseThrow()));
+                        var decoded=profile.equals("GZIP") ? new java.util.zip.GZIPInputStream(wire) : wire;
                         return new Download(UUID.fromString(headers.firstValue("X-Revision-Id").orElseThrow()),
                                 Long.parseLong(headers.firstValue("X-Source-Size").orElseThrow()),
                                 headers.firstValue("X-Checksum").orElseThrow(),
-                                measured(body,transfer,Long.parseLong(headers.firstValue("X-Encoded-Length").orElseThrow())));
+                                decoded);
                     } catch (IOException | RuntimeException invalid) {
                         transfer.close();
                         body.close();
@@ -376,6 +378,14 @@ public final class StorageClient implements AutoCloseable {
             }
         }
         throw last == null ? new IOException("No serving copy for object") : last;
+    }
+
+    public URI issueLink(UUID bucketId,String key,Duration ttl) throws IOException,InterruptedException {
+        URI endpoint=center.resolve("/v1/buckets/"+bucketId+"/links?key="+encode(key));
+        var response=send(HttpRequest.newBuilder(endpoint).header("Content-Type","application/json")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(objectMapper.writeValueAsBytes(Map.of("ttlSeconds",ttl.toSeconds())))));
+        require(response,200,201);
+        return URI.create(objectMapper.readTree(response.body()).path("url").asString());
     }
 
     public void networkChanged() {

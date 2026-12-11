@@ -93,6 +93,7 @@ services:
       SPRING_DATASOURCE_URL: "jdbc:postgresql://catalog-primary:5432/catalog"
       SERVICE_CLIENT_ID: "00000000-0000-4000-8000-000000000101"
     volumes:
+      - ./.local/link-signing.pem:/run/secrets/link-signing.pem:ro
       - ./.local/control-db-app:/run/config/spring.datasource.password:ro
       - ./.local/control-a-client-secret:/run/secrets/client-secret:ro
     depends_on:
