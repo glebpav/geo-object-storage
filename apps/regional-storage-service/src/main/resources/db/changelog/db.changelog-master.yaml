@@ -29,3 +29,9 @@ databaseChangeLog:
   - include:
       file: 014-region-recovery.yaml
       relativeToChangelogFile: true
+  - include:
+      file: 027-browser-demand.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: 024-stopped-uploads.yaml
+      relativeToChangelogFile: true

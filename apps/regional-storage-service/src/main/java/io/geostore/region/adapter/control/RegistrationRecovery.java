@@ -1,6 +1,7 @@
 package io.geostore.region.adapter.control;
 
 import io.geostore.region.adapter.persistence.JdbcUploadJournal;
+import io.geostore.region.application.usecase.upload.CleanAbandonedUploadsUseCase;
 import io.geostore.region.application.usecase.upload.PublishVerifiedUploadUseCase;
 
 import org.slf4j.Logger;
@@ -14,12 +15,16 @@ public class RegistrationRecovery {
     private final JdbcUploadJournal jdbcUploadJournal;
     private final PublishVerifiedUploadUseCase publishVerifiedUploadUseCase;
 
+    private final CleanAbandonedUploadsUseCase cleanAbandonedUploadsUseCase;
+
     public RegistrationRecovery(
         JdbcUploadJournal jdbcUploadJournal,
-        PublishVerifiedUploadUseCase publishVerifiedUploadUseCase
+        PublishVerifiedUploadUseCase publishVerifiedUploadUseCase,
+        CleanAbandonedUploadsUseCase cleanAbandonedUploadsUseCase
     ) {
         this.jdbcUploadJournal = jdbcUploadJournal;
         this.publishVerifiedUploadUseCase = publishVerifiedUploadUseCase;
+        this.cleanAbandonedUploadsUseCase = cleanAbandonedUploadsUseCase;
     }
 
     @Scheduled(fixedDelayString = "${registration.recovery-delay-ms:5000}")
@@ -36,5 +41,6 @@ public class RegistrationRecovery {
                 );
             }
         }
+        cleanAbandonedUploadsUseCase.execute();
     }
 }

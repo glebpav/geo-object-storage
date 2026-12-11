@@ -1,5 +1,6 @@
 package io.geostore.region.adapter.web;
 
+import io.geostore.region.adapter.scheduling.ReadTelemetry;
 import io.geostore.region.application.boundary.ReadCatalog;
 import io.geostore.region.application.boundary.RepresentationSource;
 import io.geostore.region.application.usecase.read.OpenBrowserLinkUseCase;
@@ -22,15 +23,18 @@ public class BrowserDownloadController {
     private final OpenBrowserLinkUseCase openBrowserLinkUseCase;
     private final RepresentationSource representationSource;
     private final ReadCatalog readCatalog;
+    private final ReadTelemetry readTelemetry;
 
     public BrowserDownloadController(
         OpenBrowserLinkUseCase openBrowserLinkUseCase,
         RepresentationSource representationSource,
-        ReadCatalog readCatalog
+        ReadCatalog readCatalog,
+        ReadTelemetry readTelemetry
     ) {
         this.openBrowserLinkUseCase = openBrowserLinkUseCase;
         this.representationSource = representationSource;
         this.readCatalog = readCatalog;
+        this.readTelemetry = readTelemetry;
     }
 
     @GetMapping("/public/v1/download")
@@ -48,7 +52,8 @@ public class BrowserDownloadController {
             "Referrer-Policy",
             "no-referrer"
         );
-        var admission = openBrowserLinkUseCase.execute(ticket);
+        var opened = openBrowserLinkUseCase.execute(ticket);
+        var admission = opened.admission();
         var replica = admission.replica();
         if (replica == null) {
             throw new ResponseStatusException(
@@ -109,7 +114,16 @@ public class BrowserDownloadController {
                                             "Unknown profile"
                                         );
                             }) {
-                decoded.transferTo(response.getOutputStream());
+                ObservedResponse.transfer(
+                        decoded,
+                        response.getOutputStream(),
+                        gzip ? replica.encodedLength() : admission.record().sourceSize(),
+                        () -> readTelemetry.observeBrowser(
+                                admission.record().revisionId(),
+                                opened.logicalReadId(),
+                                opened.originRegion()
+                        )
+                );
             } catch (PhysicalReadFailure failure) {
                 throw new ResponseStatusException(
                     failure.isMissing() ? HttpStatus.CONFLICT : HttpStatus.SERVICE_UNAVAILABLE,

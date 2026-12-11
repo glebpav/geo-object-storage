@@ -33,7 +33,14 @@ class DemandTelemetry {
         this.demandRepository = demandRepository;
     }
 
-    record Event(UUID revisionId, UUID subjectId, UUID readId, String kind, Instant observedAt) {}
+    record Event(
+            UUID revisionId,
+            UUID subjectId,
+            UUID readId,
+            String kind,
+            Instant observedAt,
+            String originRegion
+    ) {}
 
     record Batch(Instant since, Instant until, List<Event> events) {}
 
@@ -132,15 +139,18 @@ class DemandRepository implements PolicyDemandSource {
                 jdbcClient
                         .sql(
                                 """
-                                INSERT INTO demand_read(subject_id,logical_read_id,revision_id,served_at) VALUES (?,?,?,?)
+                                INSERT INTO demand_read(subject_id,logical_read_id,revision_id,served_at,origin_region)
+                                VALUES (?,?,?,?,(SELECT id FROM region WHERE id=?))
                                 ON CONFLICT(subject_id,logical_read_id,revision_id) DO UPDATE
-                                SET served_at=least(demand_read.served_at,excluded.served_at)
+                                SET served_at=least(demand_read.served_at,excluded.served_at),
+                                    origin_region=coalesce(demand_read.origin_region,excluded.origin_region)
                                 """)
                         .params(
                             event.subjectId(),
                             event.readId(),
                             event.revisionId(),
-                            time(event.observedAt())
+                            time(event.observedAt()),
+                            event.originRegion()
                         )
                         .update();
             } else {

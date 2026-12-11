@@ -8,7 +8,9 @@ import io.geostore.region.adapter.persistence.*;
 import io.geostore.region.adapter.s3.*;
 import io.geostore.region.application.boundary.*;
 import io.geostore.region.application.usecase.multipart.*;
+import io.geostore.region.application.usecase.upload.CleanAbandonedUploadsUseCase;
 import io.geostore.region.application.usecase.upload.PublishVerifiedUploadUseCase;
+import io.geostore.region.config.RegionalProcessRun;
 import io.geostore.region.domain.model.*;
 import java.io.*;
 import java.net.URI;
@@ -35,6 +37,9 @@ class RegionalMultipartContractTest {
     @EnableTransactionManagement
     static class Transactions {}
 
+    @org.junit.jupiter.api.io.TempDir
+    Path temporaryDirectory;
+
     private AnnotationConfigApplicationContext context;
     private S3Client client;
     private MultipartSessions sessions;
@@ -59,7 +64,15 @@ class RegionalMultipartContractTest {
         context.registerBean(DataSource.class, () -> data);
         context.registerBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(data));
         context.registerBean(JdbcClient.class, () -> JdbcClient.create(data));
-        context.register(JdbcUploadJournal.class,JdbcMultipartSessions.class);
+        var regionalProcessRun = new RegionalProcessRun(temporaryDirectory.resolve("run"));
+        context.registerBean(
+            RegionalProcessRun.class,
+            () -> regionalProcessRun
+        );
+        context.register(
+            JdbcUploadJournal.class,
+            JdbcMultipartSessions.class
+        );
         context.refresh();
         sessions = context.getBean(MultipartSessions.class);
         journal = context.getBean(UploadJournal.class);
@@ -140,6 +153,102 @@ class RegionalMultipartContractTest {
         assertThat(new MultipartStatusUseCase(sessions).execute(key).status()).isEqualTo("INVALID");
         new AbortMultipartUseCase(store,sessions,objectStore,journal).execute(key);
         assertThat(store.assembled("representations/"+key.sessionId())).isFalse();
+    }
+
+    @Test
+    void stoppedPutIsCleanedAfterS3WriteWhileLiveAndMultipartAttemptsSurvive() throws Exception {
+        var jdbcClient = context.getBean(JdbcClient.class);
+        var deadRun = context.getBean(RegionalProcessRun.class);
+        var liveJournal = new JdbcUploadJournal(
+            jdbcClient,
+            new RegionalProcessRun(temporaryDirectory.resolve("live-run"))
+        );
+        byte[] content = {1, 2, 3};
+        Path source = Files.write(
+            temporaryDirectory.resolve("content"),
+            content
+        );
+        UUID interrupted = UUID.randomUUID();
+        String abandonedKey = "representations/" + interrupted;
+        journal.begin(
+            interrupted,
+            abandonedKey,
+            upload
+        );
+        objectStore.putVerified(
+            abandonedKey,
+            source,
+            content.length,
+            hash(content)
+        );
+        UUID live = UUID.randomUUID();
+        String liveKey = "representations/" + live;
+        liveJournal.begin(
+            live,
+            liveKey,
+            upload
+        );
+        objectStore.putVerified(
+            liveKey,
+            source,
+            content.length,
+            hash(content)
+        );
+        var manifest = new MultipartSession.Manifest(
+            UUID.randomUUID(),
+            content.length,
+            8,
+            hash(content)
+        );
+        UUID multipart = new OpenMultipartUseCase(
+            access,
+            sessions,
+            store
+        ).execute(
+            upload,
+            manifest
+        );
+        jdbcClient.sql("UPDATE local_representation SET retry_after=now() WHERE id IN (?,?,?)").params(
+            interrupted,
+            live,
+            multipart
+        ).update();
+        var cleanup = new CleanAbandonedUploadsUseCase(
+            journal,
+            objectStore
+        );
+        cleanup.execute();
+        assertThat(store.assembled(abandonedKey)).isTrue();
+
+        jdbcClient.sql("INSERT INTO stopped_upload_run VALUES (?)").param(deadRun.id()).update();
+        var unavailable = mock(ObjectStore.class);
+        doThrow(new IllegalStateException("S3 unavailable")).when(unavailable).remove(abandonedKey);
+        new CleanAbandonedUploadsUseCase(
+            journal,
+            unavailable
+        ).execute();
+        assertThat(jdbcClient.sql("SELECT state FROM local_representation WHERE id=?").param(interrupted)
+                .query(String.class).single()).isEqualTo("ABANDONED");
+        jdbcClient.sql("UPDATE local_representation SET retry_after=now() WHERE id=?").param(interrupted).update();
+        cleanup.execute();
+        cleanup.execute();
+        assertThat(store.assembled(abandonedKey)).isFalse();
+        assertThat(store.assembled(liveKey)).isTrue();
+        assertThat(jdbcClient.sql("SELECT state FROM local_representation WHERE id=?").param(interrupted)
+                .query(String.class).single()).isEqualTo("DISCARDED");
+        assertThat(jdbcClient.sql("SELECT state FROM local_representation WHERE id=?").param(multipart)
+                .query(String.class).single()).isEqualTo("RECEIVING");
+        objectStore.remove(liveKey);
+        new AbortMultipartUseCase(
+            store,
+            sessions,
+            objectStore,
+            journal
+        ).execute(new MultipartSession.Key(
+            upload.bucketId(),
+            upload.ownerId(),
+            multipart
+        ));
     }
 
     private static String hash(byte[] bytes) throws Exception {

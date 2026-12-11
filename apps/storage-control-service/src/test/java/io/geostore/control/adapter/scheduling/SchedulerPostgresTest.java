@@ -172,7 +172,8 @@ class SchedulerPostgresTest {
                         owner,
                         readId,
                         "ORIGIN",
-                        ended.minusSeconds(30)
+                        ended.minusSeconds(30),
+                        null
                     );
             var served =
                     new DemandTelemetry.Event(
@@ -180,7 +181,8 @@ class SchedulerPostgresTest {
                         owner,
                         readId,
                         "SERVED",
-                        ended.minusSeconds(20)
+                        ended.minusSeconds(20),
+                        null
                     );
             demand.ingest(
                 "B",
@@ -245,6 +247,22 @@ class SchedulerPostgresTest {
                 ),
                 signals
             );
+            var browser = new DemandTelemetry.Event(
+                    revision,
+                    new UUID(0L, 0L),
+                    UUID.randomUUID(),
+                    "SERVED",
+                    ended.minusSeconds(10),
+                    "A"
+            );
+            var browserBatch = new DemandTelemetry.Batch(
+                    start,
+                    ended,
+                    List.of(browser)
+            );
+            demand.ingest("B", browserBatch);
+            demand.ingest("B", browserBatch);
+            assertThat(demand.reads(revision, start, ended)).containsExactlyEntriesOf(Map.of("A", 2L));
             var evidence =
                     new ReplicaLossApi.Evidence(
                         revision,

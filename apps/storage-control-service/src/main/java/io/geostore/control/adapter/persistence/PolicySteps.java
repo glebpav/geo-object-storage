@@ -90,12 +90,14 @@ public class PolicySteps {
                 .sql(
                         """
                         UPDATE policy_step SET state='READY'
-                        WHERE plan_id=? AND state='WAITING' AND NOT EXISTS (
-                          SELECT 1 FROM policy_step WHERE plan_id=? AND kind<>'RETIRE' AND state<>'DONE')
+                        WHERE plan_id=? AND state='WAITING' AND (
+                          NOT EXISTS (SELECT 1 FROM policy_step WHERE plan_id=? AND kind<>'RETIRE' AND state<>'DONE')
+                          OR (kind='RETIRE' AND EXISTS (SELECT 1 FROM cleanup_revision WHERE revision_id=?)))
                         """)
                 .params(
                     planId,
-                    planId
+                    planId,
+                    revisionId
                 )
                 .update();
         record Step(UUID id, String kind, String region) {}
@@ -134,13 +136,14 @@ public class PolicySteps {
         jdbcClient
                 .sql(
                         """
-                        UPDATE policy_plan SET state='DONE' WHERE id=? AND remaining_deficit=0 AND NOT EXISTS (
-                          SELECT 1 FROM policy_step WHERE plan_id=? AND state<>'DONE')
+                        UPDATE policy_plan p SET state='DONE' WHERE id=? AND (
+                          (remaining_deficit=0 AND NOT EXISTS (
+                            SELECT 1 FROM policy_step s WHERE s.plan_id=p.id AND s.state<>'DONE'))
+                          OR (EXISTS (SELECT 1 FROM cleanup_revision c WHERE c.revision_id=p.revision_id)
+                              AND NOT EXISTS (SELECT 1 FROM policy_step s WHERE s.plan_id=p.id
+                                              AND s.state NOT IN ('DONE','CANCELLED'))))
                         """)
-                .params(
-                    planId,
-                    planId
-                )
+                .param(planId)
                 .update();
     }
 

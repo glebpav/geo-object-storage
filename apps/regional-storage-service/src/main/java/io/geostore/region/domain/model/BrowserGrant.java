@@ -10,5 +10,7 @@ public record BrowserGrant(
         UUID revisionId,
         long generation,
         boolean publicRead,
-        Instant expiresAt
+        Instant expiresAt,
+        UUID logicalReadId,
+        String originRegion
 ) {}

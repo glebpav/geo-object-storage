@@ -1,0 +1,11 @@
+databaseChangeLog:
+  - changeSet:
+      id: 027-browser-demand
+      author: geo-object-storage
+      changes:
+        - addColumn:
+            tableName: read_telemetry
+            columns:
+              - column:
+                  name: origin_region
+                  type: text

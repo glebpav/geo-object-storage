@@ -1,6 +1,7 @@
 package io.geostore.region.adapter.persistence;
 
 import io.geostore.region.application.boundary.UploadJournal;
+import io.geostore.region.config.RegionalProcessRun;
 import io.geostore.region.domain.model.Upload;
 import io.geostore.region.domain.model.VerifiedUpload;
 
@@ -14,8 +15,14 @@ import java.util.UUID;
 public class JdbcUploadJournal implements UploadJournal {
     private final JdbcClient jdbcClient;
 
-    public JdbcUploadJournal(JdbcClient jdbcClient) {
+    private final RegionalProcessRun regionalProcessRun;
+
+    public JdbcUploadJournal(
+        JdbcClient jdbcClient,
+        RegionalProcessRun regionalProcessRun
+    ) {
         this.jdbcClient = jdbcClient;
+        this.regionalProcessRun = regionalProcessRun;
     }
 
     @Override
@@ -29,8 +36,8 @@ public class JdbcUploadJournal implements UploadJournal {
                         """
                         INSERT INTO local_representation
                             (id, physical_key, owner_id, operation_id, bucket_id, object_key,
-                             expected_revision, content_type, state)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'RECEIVING')
+                             expected_revision, content_type, state, upload_run_id)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'RECEIVING', ?)
                         """)
                 .params(
                     representationId,
@@ -40,7 +47,8 @@ public class JdbcUploadJournal implements UploadJournal {
                     upload.bucketId(),
                     upload.key(),
                     upload.expectedRevision(),
-                    upload.contentType()
+                    upload.contentType(),
+                    regionalProcessRun.id()
                 )
                 .update();
     }
@@ -124,6 +132,28 @@ public class JdbcUploadJournal implements UploadJournal {
                                     row.getString("checksum")
                                 ))
                 .list();
+    }
+
+    @Override
+    public List<String> claimAbandoned() {
+        // A stopped writer cannot finish a simple PUT. Multipart sessions can resume on a peer.
+        return jdbcClient.sql("""
+                UPDATE local_representation SET state='ABANDONED', retry_after=now()+interval '30 seconds'
+                WHERE id IN (
+                  SELECT r.id FROM local_representation r WHERE r.retry_after <= now() AND (
+                    r.state='ABANDONED' OR (
+                      r.state='RECEIVING' AND EXISTS (SELECT 1 FROM stopped_upload_run f WHERE f.run_id=r.upload_run_id)
+                      AND NOT EXISTS (SELECT 1 FROM multipart_session m WHERE m.id=r.id)))
+                  ORDER BY r.retry_after, r.id LIMIT 32 FOR UPDATE SKIP LOCKED)
+                RETURNING physical_key
+                """).query(String.class).list();
+    }
+
+    @Override
+    public void removedAbandoned(String physicalKey) {
+        jdbcClient.sql("""
+                UPDATE local_representation SET state='DISCARDED' WHERE physical_key=? AND state='ABANDONED'
+                """).param(physicalKey).update();
     }
 
     public void defer(UUID representationId) {

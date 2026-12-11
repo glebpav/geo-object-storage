@@ -70,19 +70,22 @@ public class StorageLinkTokens implements LinkSigner {
             grant,
             "share+jwt",
             "geo-links",
+            null,
             grant.expiresAt()
         );
     }
 
     public String signRoute(
         DownloadGrant grant,
-        String region
+        String region,
+        String originRegion
     ) {
         Instant routeEnd = Instant.now().plusSeconds(60);
         return sign(
             grant,
             "route+jwt",
             "geo-region:" + region,
+            originRegion,
             routeEnd.isBefore(grant.expiresAt()) ? routeEnd : grant.expiresAt()
         );
     }
@@ -91,6 +94,7 @@ public class StorageLinkTokens implements LinkSigner {
         DownloadGrant grant,
         String type,
         String audience,
+        String originRegion,
         Instant end
     ) {
         var claims =
@@ -119,6 +123,12 @@ public class StorageLinkTokens implements LinkSigner {
                             "publicRead",
                             grant.publicRead()
                         );
+        if (originRegion != null) {
+            claims.jwtID(UUID.randomUUID().toString()).claim(
+                    "originRegion",
+                    originRegion
+            );
+        }
         if (!grant.publicRead()) {
             claims.subject(grant.ownerId().toString()).claim(
                 "generation",

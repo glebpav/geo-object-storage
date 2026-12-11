@@ -20,4 +20,8 @@ public interface UploadJournal {
     );
 
     List<VerifiedUpload> awaitingRegistration();
+
+    List<String> claimAbandoned();
+
+    void removedAbandoned(String physicalKey);
 }

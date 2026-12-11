@@ -714,10 +714,11 @@ public final class StorageClient implements AutoCloseable {
                         String first =
                                 regionSelector.chooseDownload(
                                     candidates,
-                                    List.copyOf(candidates.keySet())
+                                    bootstrap.regions().stream().map(Region::id).toList()
                                 );
                         pending.add(first);
-                        candidates.keySet().stream()
+                        bootstrap.regions().stream().map(Region::id)
+                                .filter(candidates::containsKey)
                                 .filter(id -> !id.equals(first))
                                 .forEach(pending::add);
                     }

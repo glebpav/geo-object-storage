@@ -9,6 +9,7 @@ public interface LinkSigner {
 
     String signRoute(
         DownloadGrant grant,
-        String region
+        String region,
+        String originRegion
     );
 }

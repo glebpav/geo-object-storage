@@ -63,7 +63,12 @@ public class SignedBrowserAccess implements BrowserAccess {
                 UUID.fromString(jwt.getClaimAsString("revisionId")),
                 publicRead ? 0L : ((Number) jwt.getClaim("generation")).longValue(),
                 publicRead,
-                jwt.getExpiresAt()
+                jwt.getExpiresAt(),
+                jwt.getId() == null
+                        ? UUID.nameUUIDFromBytes(ticket.getBytes(java.nio.charset.StandardCharsets.US_ASCII))
+                        : UUID.fromString(jwt.getId()),
+                jwt.hasClaim("originRegion") ? jwt.getClaimAsString("originRegion")
+                        : audience.substring("geo-region:".length())
             );
         } catch (RuntimeException invalid) {
             throw new AccessDeniedException("Link unavailable");

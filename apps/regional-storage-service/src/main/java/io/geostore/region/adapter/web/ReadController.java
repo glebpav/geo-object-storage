@@ -213,20 +213,12 @@ public class ReadController {
                     "bytes " + first + "-" + last + "/" + length
                 );
             }
-            // Count a read only after its first successful write; empty objects have a confirmed
-            // empty response.
-            var output = response.getOutputStream();
-            if (length > 0) {
-                byte[] firstChunk = input.readNBytes((int) Math.min(
+            ObservedResponse.transfer(
+                    input,
+                    response.getOutputStream(),
                     last - first + 1,
-                    8192
-                ));
-                if (firstChunk.length == 0)
-                    throw new java.io.EOFException("Representation ended before first byte");
-                output.write(firstChunk);
-            }
-            served.run();
-            input.transferTo(output);
+                    served
+            );
         } catch (PhysicalReadFailure error) {
             if (error.isMissing()) {
                 replicaAuditor.suspect(

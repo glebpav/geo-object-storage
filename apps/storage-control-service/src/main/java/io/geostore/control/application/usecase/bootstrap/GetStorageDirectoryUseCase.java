@@ -38,25 +38,21 @@ public class GetStorageDirectoryUseCase {
         List<String> matchingRegions,
         String regionHint
     ) {
-        var regions = regionDirectory.servingRegions();
+        var routing = consoleConfiguration.currentRouting();
+        var preferences = new java.util.ArrayList<>(matchingRegions);
+        if (regionHint != null) preferences.add(regionHint);
+        if (routing.fallbackRegion() != null) preferences.add(routing.fallbackRegion());
+        var regions = regionDirectory.servingRegions(preferences);
         if (regions.isEmpty()) {
             throw new NoServingRegions();
         }
         List<String> ids = regions.stream().map(Region::id).toList();
-        var routing = consoleConfiguration.currentRouting();
-        String backup =
-                ids.contains(routing.fallbackRegion()) ? routing.fallbackRegion() : ids.getFirst();
-        String selected =
-                matchingRegions.stream()
-                        .filter(ids::contains)
-                        .findFirst()
-                        .orElse(
-                                regionHint != null && ids.contains(regionHint)
-                                        ? regionHint
-                                        : backup);
+        String backup = routing.fallbackRegion() != null && ids.contains(routing.fallbackRegion())
+                ? routing.fallbackRegion()
+                : ids.stream().min(String::compareTo).orElseThrow();
         return new Bootstrap(
             regions,
-            selected,
+            ids.getFirst(),
             backup,
             routing.freshnessMs(),
             routing.minProbePauseMs(),

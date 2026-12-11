@@ -1,0 +1,11 @@
+databaseChangeLog:
+  - changeSet:
+      id: 024-stopped-uploads
+      author: geo-object-storage
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE local_representation ADD COLUMN upload_run_id uuid;
+              CREATE TABLE stopped_upload_run (run_id uuid PRIMARY KEY);
+              CREATE INDEX stopped_upload_candidates ON local_representation(upload_run_id, retry_after)
+                WHERE state IN ('RECEIVING','ABANDONED');

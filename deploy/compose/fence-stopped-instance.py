@@ -95,6 +95,7 @@ def main():
     """, subject=subject, run=run)
     sql(regional, "regional", """
         BEGIN;
+        INSERT INTO stopped_upload_run (run_id) VALUES (:'run') ON CONFLICT DO NOTHING;
         DELETE FROM active_read WHERE instance_id=:'instance' AND process_run_id=:'run';
         UPDATE placement_result SET state='ABANDONED'
         WHERE instance_id=:'instance' AND run_id=:'run' AND state='WRITING';

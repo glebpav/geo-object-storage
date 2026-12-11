@@ -64,6 +64,24 @@ public class ReadTelemetry {
                 .update();
     }
 
+    @Transactional
+    public void observeBrowser(
+            UUID revisionId,
+            UUID logicalReadId,
+            String originRegion
+    ) {
+        lock();
+        jdbcClient.sql("""
+                INSERT INTO read_telemetry(revision_id,subject_id,read_id,kind,observed_at,origin_region)
+                VALUES (?,'00000000-0000-0000-0000-000000000000',?,'SERVED',clock_timestamp(),?)
+                ON CONFLICT DO NOTHING
+                """).params(
+                        revisionId,
+                        logicalReadId,
+                        originRegion
+                ).update();
+    }
+
     @Scheduled(fixedDelayString = "${telemetry.delivery-ms:5000}")
     public void deliver() {
         try {
@@ -137,7 +155,7 @@ public class ReadTelemetry {
                 jdbcClient
                         .sql(
                                 """
-                                SELECT sequence_id,revision_id,subject_id,read_id,kind,observed_at
+                                SELECT sequence_id,revision_id,subject_id,read_id,kind,observed_at,origin_region
                                 FROM read_telemetry WHERE NOT sent ORDER BY sequence_id LIMIT 257
                                 """)
                         .query(
@@ -157,7 +175,8 @@ public class ReadTelemetry {
                                                 UUID.class
                                             ),
                                             rs.getString(5),
-                                            rs.getTimestamp(6).toInstant()
+                                            rs.getTimestamp(6).toInstant(),
+                                            rs.getString(7)
                                         ))
                         .list();
         Instant until = pending.size() == 257 ? pending.get(256).observedAt : times.get(1);
@@ -174,7 +193,8 @@ public class ReadTelemetry {
             UUID subjectId,
             UUID readId,
             String kind,
-            Instant observedAt) {}
+            Instant observedAt,
+            String originRegion) {}
 
     private record Batch(Instant since, Instant until, List<Event> events) {}
 }

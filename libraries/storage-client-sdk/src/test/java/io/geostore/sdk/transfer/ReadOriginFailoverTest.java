@@ -32,6 +32,18 @@ class ReadOriginFailoverTest {
 
     @Test
     void routedReadBelongsToFirstRegionThatAdmittedIt(@TempDir Path temp) throws Exception {
+        exercise(temp, false);
+    }
+
+    @Test
+    void coldClientPrefersClosestReadyRegionAfterMiss(@TempDir Path temp) throws Exception {
+        exercise(temp, true);
+    }
+
+    private static void exercise(
+            Path temp,
+            boolean coldMiss
+    ) throws Exception {
         var ssl = LoopbackTls.create(temp);
         var endpoints = new ArrayList<HttpsServer>();
         var addresses = new ArrayList<Map<String, String>>();
@@ -71,9 +83,9 @@ class ReadOriginFailoverTest {
                                         json.writeValueAsBytes(
                                                     Map.of(
                                                         "regions",
-                                                        addresses,
+                                                        coldMiss ? addresses.reversed() : addresses,
                                                         "recommendedRegion",
-                                                        "A",
+                                                        coldMiss ? "C" : "A",
                                                         "fallbackRegion",
                                                         "B",
                                                         "freshnessMs",
@@ -94,14 +106,14 @@ class ReadOriginFailoverTest {
                                                         ex.getRequestHeaders()
                                                                 .getFirst("X-Logical-Read-Id"))
                                         ));
-                                if (name.equals("A")) {
+                                if (!coldMiss && name.equals("A")) {
                                     ex.sendResponseHeaders(
                                         503,
                                         -1
                                     );
                                     return;
                                 }
-                                if (name.equals("B")) {
+                                if (name.equals(coldMiss ? "C" : "B")) {
                                     ex.getResponseHeaders().set(
                                         "X-Storage-Response",
                                         "route"
@@ -111,13 +123,13 @@ class ReadOriginFailoverTest {
                                         json.writeValueAsBytes(
                                                     Map.of(
                                                         "replicas",
-                                                        List.of(
-                                                                    Map.of(
+                                                        (coldMiss ? List.of("A", "B") : List.of("C"))
+                                                                .stream().map(id -> Map.of(
                                                                         "regionId",
-                                                                        "C",
+                                                                        id,
                                                                         "encodedLength",
                                                                         1
-                                                                    ))
+                                                                )).toList()
                                                     ))
                                     );
                                     return;
@@ -186,19 +198,11 @@ class ReadOriginFailoverTest {
                 );
             }
             assertEquals(
-                List.of(
-                    "A",
-                    "B",
-                    "C"
-                ),
+                coldMiss ? List.of("C","B") : List.of("A","B","C"),
                 contacts.stream().map(Contact::region).toList()
             );
             assertEquals(
-                List.of(
-                    "A",
-                    "B",
-                    "B"
-                ),
+                coldMiss ? List.of("C","C") : List.of("A","B","B"),
                 contacts.stream().map(Contact::origin).toList()
             );
             assertEquals(

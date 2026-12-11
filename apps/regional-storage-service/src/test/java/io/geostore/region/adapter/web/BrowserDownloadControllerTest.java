@@ -29,9 +29,20 @@ class BrowserDownloadControllerTest {
         var admission = new ReadCatalog.Admission(record,replica,UUID.randomUUID());
         var useCase = mock(OpenBrowserLinkUseCase.class);
         var catalog = mock(ReadCatalog.class);
-        when(useCase.execute("ticket")).thenReturn(admission);
+        UUID logicalRead = UUID.randomUUID();
+        var telemetry = mock(io.geostore.region.adapter.scheduling.ReadTelemetry.class);
+        when(useCase.execute("ticket")).thenReturn(new OpenBrowserLinkUseCase.Opened(
+                admission,
+                logicalRead,
+                "A"
+        ));
         RepresentationSource source = (key,range) -> new ByteArrayInputStream(encoded.toByteArray());
-        var controller = new BrowserDownloadController(useCase,source,catalog);
+        var controller = new BrowserDownloadController(
+                useCase,
+                source,
+                catalog,
+                telemetry
+        );
         var direct = new MockHttpServletResponse();
         controller.download("ticket","br, gzip",direct);
         assertThat(direct.getContentAsByteArray()).isEqualTo(encoded.toByteArray());
@@ -44,6 +55,11 @@ class BrowserDownloadControllerTest {
         assertThat(plain.getContentType()).isEqualTo("application/zip");
         assertThatThrownBy(() -> controller.download("ticket","*;q=0",new MockHttpServletResponse()))
                 .hasMessageContaining("406");
+        verify(telemetry,times(2)).observeBrowser(
+                record.revisionId(),
+                logicalRead,
+                "A"
+        );
         verify(catalog,times(3)).release(admission.readId());
     }
 }

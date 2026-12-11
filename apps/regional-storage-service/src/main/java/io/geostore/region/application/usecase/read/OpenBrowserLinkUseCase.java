@@ -24,7 +24,9 @@ public class OpenBrowserLinkUseCase {
         this.readAuthority = readAuthority;
     }
 
-    public ReadCatalog.Admission execute(String ticket) {
+    public record Opened(ReadCatalog.Admission admission, java.util.UUID logicalReadId, String originRegion) {}
+
+    public Opened execute(String ticket) {
         BrowserGrant grant = browserAccess.verify(ticket);
         if (!readCatalog.hasEntry(
             grant.bucketId(),
@@ -35,6 +37,10 @@ public class OpenBrowserLinkUseCase {
                 grant.key()
             ));
         }
-        return browserAdmission.admit(grant);
+        return new Opened(
+                browserAdmission.admit(grant),
+                grant.logicalReadId(),
+                grant.originRegion()
+        );
     }
 }

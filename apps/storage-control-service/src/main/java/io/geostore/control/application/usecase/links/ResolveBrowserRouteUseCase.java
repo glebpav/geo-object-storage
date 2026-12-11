@@ -87,7 +87,8 @@ public class ResolveBrowserRouteUseCase {
                         "/public/v1/download?ticket="
                                 + linkSigner.signRoute(
                                     grant,
-                                    candidate.regionId()
+                                    candidate.regionId(),
+                                    request.preferredRegion() == null ? candidate.regionId() : request.preferredRegion()
                                 ));
     }
 }

@@ -30,8 +30,8 @@ class BrowserRouteTest {
         when(signer.verifyLink("original")).thenReturn(grant);
         when(catalog.current(bucket,grant.key(),owner,false)).thenReturn(
                 new LinkCatalog.Current(revision,2,List.of(b,c)),new LinkCatalog.Current(revision,2,List.of(c)));
-        when(signer.signRoute(grant,"B")).thenReturn("route-b");
-        when(signer.signRoute(grant,"C")).thenReturn("route-c");
+        when(signer.signRoute(grant,"B","B")).thenReturn("route-b");
+        when(signer.signRoute(grant,"C","B")).thenReturn("route-c");
         assertThat(resolve.execute(request)).isEqualTo(URI.create("https://b/public/v1/download?ticket=route-b"));
         assertThat(resolve.execute(request)).isEqualTo(URI.create("https://c/public/v1/download?ticket=route-c"));
     }
@@ -42,7 +42,7 @@ class BrowserRouteTest {
         when(catalog.current(bucket,grant.key(),owner,false)).thenReturn(new LinkCatalog.Current(revision,3,List.of()));
         assertThatThrownBy(() -> resolve.execute(new ResolveBrowserRouteUseCase.Request("old",null,null,"B")))
                 .isInstanceOf(AccessDeniedException.class);
-        verify(signer,never()).signRoute(any(),any());
+        verify(signer,never()).signRoute(any(),any(),any());
     }
 
     @Test
