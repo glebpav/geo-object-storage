@@ -3,6 +3,7 @@ package io.geostore.region.adapter.messaging;
 import io.geostore.region.application.usecase.access.ApplyBucketGrantUseCase;
 import io.geostore.region.application.boundary.PermissionsProjection;
 import io.geostore.region.application.usecase.read.ApplyCatalogRecordUseCase;
+import io.geostore.region.application.boundary.ReadAuthority;
 import jakarta.annotation.PreDestroy;
 import java.time.Duration;
 import java.util.List;
@@ -17,18 +18,21 @@ import tools.jackson.databind.ObjectMapper;
 
 @Component
 class RegionalEventConsumer {
+    private final ReadAuthority readAuthority;
     private final ApplyBucketGrantUseCase applyBucketGrantUseCase;
     private final ApplyCatalogRecordUseCase applyCatalogRecordUseCase;
     private final ObjectMapper objectMapper;
     private final KafkaConsumer<String,String> kafkaConsumer;
 
     RegionalEventConsumer(
+            ReadAuthority readAuthority,
             ApplyBucketGrantUseCase applyBucketGrantUseCase,
             ApplyCatalogRecordUseCase applyCatalogRecordUseCase,
             ObjectMapper objectMapper,
             @Value("${spring.kafka.bootstrap-servers}") String brokers,
             @Value("${REGION_ID}") String regionId
     ) {
+        this.readAuthority = readAuthority;
         this.applyBucketGrantUseCase = applyBucketGrantUseCase;
         this.applyCatalogRecordUseCase = applyCatalogRecordUseCase;
         this.objectMapper = objectMapper;
@@ -52,6 +56,9 @@ class RegionalEventConsumer {
                 } else {
                     var event = objectMapper.readValue(record.value(), PermissionsProjection.Event.class);
                     applyBucketGrantUseCase.execute(event);
+                    if (event.barrierId() != null) {
+                        readAuthority.acknowledge(event.barrierId(),event.revision());
+                    }
                 }
                 kafkaConsumer.commitSync();
             } catch (RuntimeException error) {

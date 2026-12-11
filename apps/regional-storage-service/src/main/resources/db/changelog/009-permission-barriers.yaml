@@ -1,0 +1,10 @@
+databaseChangeLog:
+  - changeSet:
+      id: 009-permission-barriers
+      author: geo-object-storage
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE bucket_acl ADD COLUMN read_mode text NOT NULL DEFAULT 'PRIVATE';
+              CREATE TABLE link_generation(bucket_id uuid,subject_id uuid,generation bigint NOT NULL,
+                PRIMARY KEY(bucket_id,subject_id));

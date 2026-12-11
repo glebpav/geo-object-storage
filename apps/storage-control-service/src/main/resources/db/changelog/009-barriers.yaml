@@ -1,0 +1,41 @@
+databaseChangeLog:
+  - changeSet:
+      id: 009-publication-barriers
+      author: geo-object-storage
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE operation_barrier(id uuid PRIMARY KEY REFERENCES catalog_operation,revision bigint NOT NULL);
+              CREATE TABLE barrier_region(barrier_id uuid REFERENCES operation_barrier,region_id text REFERENCES region,
+                acknowledged_at timestamptz,PRIMARY KEY(barrier_id,region_id));
+              CREATE TABLE link_generation(bucket_id uuid REFERENCES bucket,subject_id uuid,generation bigint NOT NULL,
+                PRIMARY KEY(bucket_id,subject_id));
+              ALTER TABLE bucket ADD COLUMN read_mode text NOT NULL DEFAULT 'PRIVATE' CHECK(read_mode IN ('PRIVATE','PUBLIC'));
+  - changeSet:
+      id: 009-retired-revision-cleanup
+      author: geo-object-storage
+      changes:
+        - createTable:
+            tableName: cleanup_revision
+            columns:
+              - column:
+                  name: operation_id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+                    foreignKeyName: fk_cleanup_operation
+                    references: catalog_operation(id)
+              - column:
+                  name: revision_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_cleanup_revision
+                    references: object_revision(id)
+        - createIndex:
+            indexName: cleanup_by_revision
+            tableName: cleanup_revision
+            columns:
+              - column:
+                  name: revision_id

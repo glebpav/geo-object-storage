@@ -20,17 +20,20 @@ public class PostgresPublications implements ObjectPublications {
             WHERE owner_id=? AND client_operation_id=?
             """;
     private final JdbcClient jdbcClient;
+    private final OperationBarriers operationBarriers;
     private final PolicyInputs policyInputs;
     private final CatalogRoutes catalogRoutes;
     private final CatalogOutbox catalogOutbox;
 
     public PostgresPublications(
             JdbcClient jdbcClient,
+            OperationBarriers operationBarriers,
             PolicyInputs policyInputs,
             CatalogRoutes catalogRoutes,
             CatalogOutbox catalogOutbox
     ) {
         this.jdbcClient = jdbcClient;
+        this.operationBarriers = operationBarriers;
         this.policyInputs = policyInputs;
         this.catalogRoutes = catalogRoutes;
         this.catalogOutbox = catalogOutbox;
@@ -75,9 +78,6 @@ public class PostgresPublications implements ObjectPublications {
                     .params(head.current(), internalId).update();
             return status(copy.ownerId(), copy.operationId()).orElseThrow();
         }
-        if (copy.expectedRevision() != null) {
-            throw new UnsupportedOperationException("Regional switching required for replacement");
-        }
         UUID revision = UUID.randomUUID();
         jdbcClient.sql("""
                 INSERT INTO object_revision VALUES (?,?,?,?,?,?,now())
@@ -104,7 +104,12 @@ public class PostgresPublications implements ObjectPublications {
         if (queued != 1) {
             throw new IllegalStateException("No active storage class version");
         }
-        var route = catalogRoutes.read(copy.bucketId(), copy.key(), null);
+        var route = catalogRoutes.read(copy.bucketId(), copy.key(), head.current() == null ? null : internalId);
+        if (head.current() != null) {
+            jdbcClient.sql("UPDATE catalog_operation SET actual_revision_id=? WHERE id=?")
+                    .params(head.current(),internalId).update();
+            operationBarriers.open(internalId, route.catalogRevision());
+        }
         catalogOutbox.enqueue("catalog.events", copy.bucketId() + "/" + copy.key(), route);
         catalogOutbox.enqueue("model.jobs", jobId.toString(), Map.of(
                 "jobId", jobId, "revisionId", revision, "bucketId", copy.bucketId(), "key", copy.key(),

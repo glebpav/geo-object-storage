@@ -164,7 +164,7 @@ public final class StorageClient implements AutoCloseable {
             var response = send(request);
             if (response.statusCode() < 500) {
                 require(response, 200, 202, 409);
-                return objectMapper.readValue(response.body(), WriteReceipt.class);
+                return await(objectMapper.readValue(response.body(), WriteReceipt.class));
             }
             throw new IOException("Temporary upload failure, HTTP " + response.statusCode());
         } catch (HttpFailure permanent) {
@@ -180,6 +180,42 @@ public final class StorageClient implements AutoCloseable {
             }
             throw new UnknownWrite(operationId, uncertain);
         }
+    }
+
+    public WriteReceipt delete(
+            UUID bucketId, String key, UUID operationId, UUID expectedRevision
+    ) throws IOException, InterruptedException {
+        var request = HttpRequest.newBuilder(center.resolve(objectPath(bucketId,key))).DELETE()
+                .header("X-Operation-Id",operationId.toString());
+        if (expectedRevision != null) {
+            request.header("X-Expected-Revision",expectedRevision.toString());
+        }
+        try {
+            var response=send(request);
+            require(response,200,202,409);
+            return await(objectMapper.readValue(response.body(),WriteReceipt.class));
+        } catch (HttpFailure failure) {
+            if (failure.status()<500) {
+                throw failure;
+            }
+            throw new UnknownWrite(operationId,failure);
+        } catch (IOException uncertain) {
+            throw new UnknownWrite(operationId,uncertain);
+        }
+    }
+
+    private WriteReceipt await(WriteReceipt receipt) throws InterruptedException {
+        long remaining=timeout.toNanos();
+        long started=System.nanoTime();
+        while ("PENDING".equals(receipt.status()) && System.nanoTime()-started < remaining) {
+            Thread.sleep(Math.min(200,Math.max(1,timeout.toMillis())));
+            try {
+                receipt=status(receipt.operationId()).orElse(receipt);
+            } catch (IOException unavailable) {
+                return receipt;
+            }
+        }
+        return receipt;
     }
 
     public Optional<WriteReceipt> status(UUID operationId) throws IOException, InterruptedException {

@@ -52,6 +52,15 @@ public class PostgresPlacement implements Placement {
         return step;
     }
 
+    private boolean obsolete(Step step) {
+        if (step.revisionId().equals(step.current()) && step.validClass()) {
+            return false;
+        }
+        return !step.kind().equals("RETIRE") || !jdbcClient.sql("""
+                SELECT EXISTS(SELECT 1 FROM cleanup_revision WHERE revision_id=?)
+                """).param(step.revisionId()).query(Boolean.class).single();
+    }
+
     private Lease lease(UUID step) {
         return jdbcClient.sql("""
                 SELECT attempt_no AS number,instance_id AS instance,representation_id AS representation,
@@ -75,7 +84,7 @@ public class PostgresPlacement implements Placement {
         if (List.of("DONE","CANCELLED").contains(step.state())) {
             return ticket(step,0,null,null,true);
         }
-        if (!step.revisionId().equals(step.current()) || !step.validClass()) {
+        if (obsolete(step)) {
             cancel(step.id());
             return ticket(step,0,null,null,true);
         }
@@ -90,6 +99,10 @@ public class PostgresPlacement implements Placement {
             }
             jdbcClient.sql("UPDATE object_representation SET state='RETIRING' WHERE id=? AND state='SUPERSEDED'")
                     .param(step.sourceId()).update();
+            if (!step.revisionId().equals(step.current())) {
+                jdbcClient.sql("UPDATE object_representation SET state='RETIRING' WHERE id=? AND state='READY'")
+                        .param(step.sourceId()).update();
+            }
             int changed = jdbcClient.sql("""
                     UPDATE object_representation src SET state='RETIRING'
                     WHERE id=? AND state='READY' AND
@@ -152,7 +165,7 @@ public class PostgresPlacement implements Placement {
         var step = lock(worker,id);
         var lease = lease(id);
         if (lease == null || !lease.instance().equals(worker.instance()) || lease.number()!=attempt || !lease.live()
-                || !step.revisionId().equals(step.current()) || !step.validClass()) {
+                || obsolete(step)) {
             throw conflict();
         }
         jdbcClient.sql("UPDATE placement_attempt SET lease_until=now()+interval '30 seconds' WHERE step_id=? AND attempt_no=?")
@@ -179,7 +192,7 @@ public class PostgresPlacement implements Placement {
         if (lease.completed()) {
             return;
         }
-        if (!lease.live() || !step.revisionId().equals(step.current()) || !step.validClass()
+        if (!lease.live() || obsolete(step)
                 || !result.success() || !result.sourceReadFinished() || !step.checksum().equals(result.checksum())) {
             throw conflict();
         }
