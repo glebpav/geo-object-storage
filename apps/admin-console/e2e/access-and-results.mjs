@@ -24,6 +24,7 @@ try {
   const bucket = randomUUID()
   const revision = randomUUID()
   const job = randomUUID()
+  const queuedJob = randomUUID()
   let requestId
   let policyAdmin = false
   let outcomesRead = 0
@@ -45,7 +46,7 @@ try {
     const json = (value) => route.fulfill({ json: value })
     if (path === '/v1/console/access')
       return json({
-        createBuckets: false,
+        createBuckets: policyAdmin,
         manageAccounts: false,
         managePolicies: policyAdmin,
         manageRegions: false,
@@ -58,6 +59,13 @@ try {
         },
       })
     if (path === '/v1/buckets') return json({ items: [{ id: bucket, name: 'Reports' }] })
+    if (path === '/v1/admin/operations') {
+      const entries = [
+        { id: job, status: 'SUCCEEDED', reason: 'MANUAL' },
+        { id: queuedJob, status: 'QUEUED', reason: 'FIRST_PUBLICATION' },
+      ]
+      return json({ items: url.searchParams.get('regionId') === 'B' ? entries.slice(1) : entries })
+    }
     const object = {
       key: 'report.txt',
       revisionId: revision,
@@ -103,16 +111,36 @@ try {
     'Операции',
   ])
   assert.equal(await page.getByRole('button', { name: 'Создать бакет' }).count(), 0)
-  for (const theme of ['light', 'dark']) await page.getByLabel('Тема', { exact: true }).selectOption(theme)
+  const themeSelector = page.getByLabel('Тема', { exact: true })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await themeSelector.selectOption('auto')
+  const darkSystemColor = await page.locator('html').evaluate((el) => getComputedStyle(el).backgroundColor)
+  await themeSelector.selectOption('light')
+  assert.notEqual(await page.locator('html').evaluate((el) => getComputedStyle(el).backgroundColor), darkSystemColor)
+  await themeSelector.selectOption('dark')
+  assert.equal(await page.locator('html').evaluate((el) => getComputedStyle(el).backgroundColor), darkSystemColor)
   await page.getByRole('button', { name: 'Свернуть панель' }).press('Enter')
   assert.equal(await nav.getByRole('link', { name: 'Бакеты' }).count(), 1)
   await page.getByRole('button', { name: 'Развернуть панель' }).press('Enter')
   await page.setViewportSize({ width: 375, height: 740 })
   const menu = page.getByRole('button', { name: 'Меню', exact: true })
   await menu.click()
+  const drawer = page.getByRole('dialog', { name: 'Навигация' })
+  const closeMenu = drawer.getByRole('button', { name: 'Закрыть меню' })
+  const logout = drawer.getByRole('button', { name: 'Выйти' })
+  assert.equal(await nav.getByRole('link', { name: 'Бакеты' }).evaluate((el) => el === document.activeElement), true)
+  await closeMenu.focus()
+  await page.keyboard.press('Shift+Tab')
+  assert.equal(await logout.evaluate((el) => el === document.activeElement), true)
+  await page.keyboard.press('Tab')
+  assert.equal(await closeMenu.evaluate((el) => el === document.activeElement), true)
   await page.keyboard.press('Escape')
   assert.equal(await menu.evaluate((el) => el === document.activeElement), true)
   await page.setViewportSize({ width: 1200, height: 850 })
+  const bucketSearch = page.getByRole('searchbox', { name: 'Поиск бакетов' })
+  await bucketSearch.fill('empty-match')
+  await page.getByText('Бакеты не найдены', { exact: true }).waitFor()
+  await bucketSearch.fill('reports')
   await page.getByRole('link', { name: 'Reports', exact: true }).click()
   await page.getByRole('link', { name: 'report.txt', exact: true }).click()
   await page.getByRole('button', { name: 'Скачать', exact: true }).waitFor()
@@ -120,6 +148,13 @@ try {
   assert.equal(await page.getByRole('link', { name: 'Размещение', exact: true }).count(), 0)
   policyAdmin = true
   await nav.getByRole('link', { name: 'Бакеты' }).click()
+  const createBucket = page.getByRole('button', { name: 'Создать бакет' })
+  await createBucket.click()
+  const createDialog = page.getByRole('dialog', { name: 'Новый бакет' })
+  await createDialog.getByLabel('Название бакета').fill('unsaved-bucket')
+  await page.keyboard.press('Escape')
+  assert.equal(await createDialog.isVisible(), false)
+  assert.equal(await createBucket.evaluate(button => button === document.activeElement), true)
   await nav.getByRole('link', { name: 'Политики хранения' }).click()
   await page.getByRole('button', { name: 'Ручной пересчёт' }).click()
   await page.getByLabel('Идентификатор', { exact: true }).fill(revision)
@@ -127,6 +162,19 @@ try {
   await page.getByRole('link', { name: 'Открыть расчёт' }).click()
   await page.getByRole('heading', { name: 'Операция', exact: true }).waitFor()
   await page.getByText(job, { exact: true }).waitFor()
+  await nav.getByRole('link', { name: 'Операции', exact: true }).click()
+  const table = page.getByRole('table')
+  await table.getByText('Первая публикация').waitFor()
+  assert.equal(await table.getByRole('row').count(), 3)
+  await page.getByRole('button', { name: 'Фильтры' }).click()
+  await page.getByLabel('Регион', { exact: true }).fill('B')
+  await page.getByRole('button', { name: 'Найти', exact: true }).click()
+  await table.getByText('Запрос оператора').waitFor({ state: 'hidden' })
+  await table.getByText('Первая публикация').waitFor()
+  assert.equal(await table.getByRole('row').count(), 2)
+  await page.getByRole('button', { name: 'Сбросить фильтры' }).click()
+  await table.getByText('Запрос оператора').waitFor()
+  assert.equal(await table.getByRole('row').count(), 3)
   assert.deepEqual(unknown, [])
   console.log('Reader actions, navigation preferences and manual evaluation result passed.')
 } finally {

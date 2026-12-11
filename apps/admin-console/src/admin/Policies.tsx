@@ -1,3 +1,5 @@
+import { Icon } from '../layout/Icon'
+import './settings.css'
 import type { EvaluationRequest } from '../api/settings'
 import { route } from '../layout/Navigation'
 import { useCallback, useState } from 'react'
@@ -59,7 +61,7 @@ function Fields({
     <div className="field-grid">
       {Object.entries(values).map(([k, v]) =>
         typeof v === 'boolean' ? (
-          <label className="check" key={k}>
+          <label className="settings-switch check" key={k}>
             <input type="checkbox" checked={v} onChange={(e) => change(k, e.target.checked)} />
             {names[k] ?? k}
           </label>
@@ -95,7 +97,7 @@ function SchedulerForm({
     [busy, setBusy] = useState(false)
   return (
     <form
-      className="toolbar"
+      className="settings-card settings-form"
       onSubmit={async (e) => {
         e.preventDefault()
         setBusy(true)
@@ -110,12 +112,15 @@ function SchedulerForm({
         }
       }}
     >
-      <h2>Повторный расчёт · v{version}</h2>
+      <div className="settings-heading">
+        <h2>Повторный расчёт</h2>
+        <small>Версия {version}</small>
+      </div>
       <p>Публикация, потеря копии и нарушение ограничений требуют проверки при любых настройках.</p>
       <fieldset>
         <legend>Дополнительные события</legend>
         {['INTENSITY', 'GEOGRAPHY', 'IDLE', 'PERIODIC', 'ENVIRONMENT'].map((cause) => (
-          <label key={cause} className="check">
+          <label key={cause} className="settings-switch check">
             <input
               type="checkbox"
               checked={value.enabled.includes(cause)}
@@ -132,8 +137,11 @@ function SchedulerForm({
           </label>
         ))}
       </fieldset>
-      <Fields values={value} change={(k, v) => setValue({ ...value, [k]: Number(v) })} />
-      <button disabled={busy} type="submit">
+      <fieldset>
+        <legend>Параметры расчёта</legend>
+        <Fields values={value} change={(k, v) => setValue({ ...value, [k]: Number(v) })} />
+      </fieldset>
+      <button className="primary" disabled={busy} type="submit">
         Сохранить настройки расчёта
       </button>
       {result && <p role="alert">{result}</p>}
@@ -146,7 +154,7 @@ function ModelForm({ version, initial, saved }: { version: number; initial: Mode
     [busy, setBusy] = useState(false)
   return (
     <form
-      className="toolbar"
+      className="settings-card settings-form"
       onSubmit={async (e) => {
         e.preventDefault()
         setBusy(true)
@@ -161,13 +169,19 @@ function ModelForm({ version, initial, saved }: { version: number; initial: Mode
         }
       }}
     >
-      <h2>Математическая модель · v{version}</h2>
+      <div className="settings-heading">
+        <h2>Математическая модель</h2>
+        <small>Версия {version}</small>
+      </div>
       <Fields values={value} change={(k, v) => setValue({ ...value, [k]: Number(v) })} />
-      <Fields
-        values={value.parameters}
-        change={(k, v) => setValue({ ...value, parameters: { ...value.parameters, [k]: v } })}
-      />
-      <button disabled={busy} type="submit">
+      <details className="settings-disclosure">
+        <summary>Веса, пороги и коэффициенты модели</summary>
+        <Fields
+          values={value.parameters}
+          change={(k, v) => setValue({ ...value, parameters: { ...value.parameters, [k]: v } })}
+        />
+      </details>
+      <button className="primary" disabled={busy} type="submit">
         Сохранить параметры модели
       </button>
       {result && <p role="alert">{result}</p>}
@@ -179,7 +193,7 @@ function ClassForm({ initial, saved }: { initial?: ClassSpec; saved: () => void 
     [busy, setBusy] = useState(false)
   return (
     <form
-      className="toolbar"
+      className="settings-card settings-form"
       onSubmit={async (e) => {
         e.preventDefault()
         setBusy(true)
@@ -214,7 +228,10 @@ function ClassForm({ initial, saved }: { initial?: ClassSpec; saved: () => void 
         }
       }}
     >
-      <h2>{initial ? initial.name + ' · v' + initial.version : 'Новый класс хранения'}</h2>
+      <div className="settings-heading">
+        <h2>{initial ? 'Редактирование класса' : 'Новый класс хранения'}</h2>
+        {initial && <small>Версия {initial.version}</small>}
+      </div>
       <div className="field-grid">
         <label>
           Название
@@ -232,9 +249,11 @@ function ClassForm({ initial, saved }: { initial?: ClassSpec; saved: () => void 
           Разрешённые регионы через запятую
           <input
             name="regions"
+            aria-describedby="region-guidance"
             defaultValue={initial?.allowedRegions.join(', ')}
-            placeholder="Пусто — все регионы"
+            placeholder="A, B, C"
           />
+          <small id="region-guidance">Оставьте поле пустым, чтобы разрешить все регионы.</small>
         </label>
         <label>
           Начальный спрос, чтений в час по регионам
@@ -246,13 +265,14 @@ function ClassForm({ initial, saved }: { initial?: ClassSpec; saved: () => void 
         </label>
       </div>
       <div className="actions">
-        <button disabled={busy} type="submit">
+        <button className="primary" disabled={busy} type="submit">
           {initial ? 'Сохранить класс' : 'Создать класс'}
         </button>
         {initial && (
           <button
             disabled={busy}
             type="button"
+            className="settings-destructive"
             onClick={async () => {
               if (!confirm('Архивировать этот неиспользуемый класс?')) return
               setBusy(true)
@@ -326,7 +346,7 @@ export function Evaluate({ revisionId }: { revisionId?: string }) {
   const [accepted, setAccepted] = useState('')
   return (
     <form
-      className="toolbar"
+      className="settings-card settings-form"
       onSubmit={async (e) => {
         e.preventDefault()
         setBusy(true)
@@ -373,7 +393,7 @@ export function Evaluate({ revisionId }: { revisionId?: string }) {
           }}
         />
       </label>
-      <button type="submit" disabled={busy}>
+      <button className="primary" type="submit" disabled={busy}>
         Запустить расчёт
       </button>
       {result && <p role="status">{result}</p>}
@@ -383,11 +403,11 @@ export function Evaluate({ revisionId }: { revisionId?: string }) {
 }
 export function Policies() {
   const [tab, setTab] = useState('classes'),
-    [selected, setSelected] = useState('')
+    [selected, setSelected] = useState<string | null>(null)
   return (
     <>
       <h1>Политики хранения</h1>
-      <div className="tabs">
+      <div className="tabs" role="group" aria-label="Разделы политик">
         {[
           ['classes', 'Классы объектов'],
           ['scheduler', 'Настройки расчёта'],
@@ -405,32 +425,82 @@ export function Policies() {
     </>
   )
 }
-function ClassList({ selected, select }: { selected: string; select: (value: string) => void }) {
+function ClassList({
+  selected,
+  select,
+}: {
+  selected: string | null
+  select: (value: string | null) => void
+}) {
   const resource = useResource(settings.classes)
   return (
     <Result resource={resource}>
-      {(data) => (
-        <>
-          <label>
-            Редактировать класс
-            <select value={selected} onChange={(e) => select(e.target.value)}>
-              <option value="">Новый класс</option>
-              {data.items.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
+      {({ items }) => (
+        <section className="settings-stack">
+          <div className="settings-heading">
+            <h2>Классы хранения</h2>
+            <button
+              className="primary"
+              type="button"
+              aria-expanded={selected === ''}
+              onClick={() => select(selected === '' ? null : '')}
+            >
+              <Icon name="plus" /> Новый класс
+            </button>
+          </div>
+          {selected === '' && (
+            <ClassForm
+              saved={() => {
+                select(null)
+                resource.retry()
+              }}
+            />
+          )}
+          {items.length ? (
+            <div className="settings-list">
+              {items.map((item) => (
+                <div className="settings-item" key={item.id}>
+                  <button
+                    type="button"
+                    className="settings-item-toggle"
+                    aria-expanded={selected === item.id}
+                    onClick={() => select(selected === item.id ? null : item.id)}
+                  >
+                    <span className="settings-symbol">
+                      <Icon name="layers" />
+                    </span>
+                    <span className="settings-item-name">
+                      <strong>{item.name}</strong>
+                      <small>
+                        {item.allowedRegions.length
+                          ? 'Регионы ' + item.allowedRegions.join(', ')
+                          : 'Все регионы'}
+                      </small>
+                    </span>
+                    <span className="settings-value">
+                      Копии ·{' '}
+                      {item.minReplicas === item.maxReplicas
+                        ? item.minReplicas
+                        : item.minReplicas + '–' + item.maxReplicas}
+                    </span>
+                    <Icon name="chevronRight" />
+                  </button>
+                  {selected === item.id && (
+                    <ClassForm
+                      initial={item}
+                      saved={() => {
+                        select(null)
+                        resource.retry()
+                      }}
+                    />
+                  )}
+                </div>
               ))}
-            </select>
-          </label>
-          <ClassForm
-            key={selected}
-            initial={data.items.find((c) => c.id === selected)}
-            saved={() => {
-              select('')
-              resource.retry()
-            }}
-          />
-        </>
+            </div>
+          ) : (
+            <p className="settings-empty">Классы хранения ещё не созданы.</p>
+          )}
+        </section>
       )}
     </Result>
   )

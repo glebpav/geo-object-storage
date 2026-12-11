@@ -1,10 +1,12 @@
 import { useCallback, useState } from 'react'
+import { Icon } from '../layout/Icon'
+import { EmptyList, StatusBadge } from '../layout/WorkspaceList'
 import { api } from '../api/control'
 import { ObjectActions } from '../admin/ObjectActions'
 import { Evaluate } from '../admin/Policies'
 import type { ConsoleAccess, Placement, StorageClass } from '../api/control'
 import { route } from '../layout/Navigation'
-import { bytes, date, label, pending, Result, status, useResource } from '../layout/Resource'
+import { bytes, date, label, pending, Result, useResource } from '../layout/Resource'
 
 type Card = {
   access: ConsoleAccess
@@ -29,9 +31,10 @@ function FileTab({ access, bucket, objectKey }: Pick<Card, 'access' | 'bucket' |
     <Result resource={metadata}>
       {(file) => (
         <>
+          <h2>Сведения о файле</h2>
           <dl className="facts">
             <dt>Редакция</dt>
-            <dd>{file.revisionId}</dd>
+            <dd><code>{file.revisionId}</code></dd>
             <dt>Исходный размер</dt>
             <dd>{bytes(file.sourceSize)}</dd>
             <dt>Тип</dt>
@@ -137,7 +140,7 @@ function PolicyTab({
                     <div>
                       <strong>{label(job.reason)}</strong>
                       <p>
-                        {status(job.status)} · Настройки v{job.configVersion}
+                        <StatusBadge value={job.status} /> · Настройки v{job.configVersion}
                       </p>
                       {job.demandSource && <small>Начальная оценка спроса · {label(job.demandSource)}</small>}
                     </div>
@@ -146,7 +149,7 @@ function PolicyTab({
                 ))}
               </div>
             ) : (
-              <p>Для этой редакции пока нет расчётов.</p>
+              <EmptyList kind="activity" title="Для этой редакции пока нет расчётов." />
             )
           ) : (
             <>
@@ -174,7 +177,7 @@ function PolicyTab({
               <div className="rows">
                 {data.replicas.map((replica) => (
                   <div className="row" key={replica.regionId}>
-                    <strong>Регион {replica.regionId}</strong>
+                    <strong className="object-entry"><Icon name="server" size={17} />Регион {replica.regionId}</strong>
                     <span>{replica.profile}</span>
                   </div>
                 ))}
@@ -196,9 +199,9 @@ export function ObjectCard(props: Card) {
   return (
     <>
       <a className="crumb" href={route('buckets', { bucket, name, prefix, cursor })}>
-        {name || bucket}
+        <Icon name="arrowLeft" size={15} /> {name || bucket}
       </a>
-      <h1>{objectKey}</h1>
+      <header className="catalog-title"><div><h1>{objectKey}</h1></div></header>
       <nav aria-label="Вкладки объекта" className="tabs">
         {visible.map(([id, label]) => (
           <a
@@ -206,7 +209,7 @@ export function ObjectCard(props: Card) {
             aria-current={id === selected ? 'page' : undefined}
             href={route('buckets', { bucket, name, key: objectKey, prefix, cursor, tab: id })}
           >
-            {label}
+            <Icon name={id === 'file' ? 'file' : id === 'placement' ? 'globe' : 'activity'} size={16} />{label}
           </a>
         ))}
       </nav>

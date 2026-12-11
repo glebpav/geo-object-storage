@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { ConsoleAccess } from '../api/control'
+import { Icon } from './Icon'
 
 export const sections = {
   buckets: 'Бакеты',
@@ -33,6 +34,56 @@ export function useRoute() {
   return { section, params, hash }
 }
 
+const sectionIcons = {
+  buckets: 'bucket',
+  policies: 'layers',
+  regions: 'globe',
+  accounts: 'user',
+  operations: 'activity',
+} as const
+
+const navigationGroups = [
+  { label: 'Хранилище', items: ['buckets', 'policies', 'regions'] },
+  { label: 'Управление', items: ['accounts', 'operations'] },
+] as const
+
+export function Brand() {
+  return (
+    <div className="console-brand">
+      <img width="42" height="42" src="/geo-storage.svg" alt="" />
+      <div className="brand-name">
+        <strong lang="en" translate="no">Geo Storage</strong>
+        <span>Консоль управления</span>
+      </div>
+    </div>
+  )
+}
+
+function ThemeControl() {
+  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme ?? 'auto')
+  return (
+    <label className="theme-control" title="Тема оформления">
+      <Icon name="appearance" size={17} />
+      <select
+        name="theme"
+        aria-label="Тема"
+        value={theme}
+        onChange={(event) => {
+          const value = event.target.value
+          setTheme(value)
+          document.documentElement.dataset.theme = value
+          localStorage.setItem('geo.console.theme', value)
+        }}
+      >
+        <option value="auto">Системная</option>
+        <option value="light">Светлая</option>
+        <option value="dark">Тёмная</option>
+      </select>
+      <Icon name="chevronRight" size={12} className="theme-chevron" />
+    </label>
+  )
+}
+
 export function Frame({
   children,
   section,
@@ -44,109 +95,175 @@ export function Frame({
   visibleSections: Section[]
   logout: () => void
 }) {
-  const [collapsed, setCollapsed] = useState(localStorage.getItem('geo.console.collapse') === 'yes')
-  const [theme, setTheme] = useState(localStorage.getItem('geo.console.theme') ?? 'auto')
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('geo.console.collapse') === 'yes')
   const [open, setOpen] = useState(false)
   const menu = useRef<HTMLButtonElement>(null)
-  const nav = useRef<HTMLElement>(null)
+  const dismiss = useRef<HTMLButtonElement>(null)
   const firstLink = useRef<HTMLAnchorElement>(null)
+  const sidebar = useRef<HTMLElement>(null)
+
+  const restoreFocus = useRef(false)
+  function closeMenu() {
+    restoreFocus.current = true
+    setOpen(false)
+  }
+
+  useLayoutEffect(() => {
+    if (!open && restoreFocus.current) {
+      restoreFocus.current = false
+      menu.current?.focus()
+    }
+  }, [open])
+
   useEffect(() => {
-    document.documentElement.dataset.theme = theme
-    localStorage.setItem('geo.console.theme', theme)
-  }, [theme])
-  useEffect(() => {
-    localStorage.setItem('geo.console.collapse', collapsed ? 'yes' : 'no')
-  }, [collapsed])
+    document.title = sections[section] + ' · Geo Storage'
+  }, [section])
+
   useEffect(() => {
     if (!open) return
-    firstLink.current?.focus()
+    const initialControl = firstLink.current ?? dismiss.current
+    initialControl?.focus()
+    const wideScreen = window.matchMedia('(min-width: 761px)')
+    function resize() {
+      if (wideScreen.matches) setOpen(false)
+    }
+    wideScreen.addEventListener('change', resize)
     function keydown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
-        setOpen(false)
-        menu.current?.focus()
+        event.preventDefault()
+        closeMenu()
+      } else if (event.key === 'Tab') {
+        const controls = sidebar.current?.querySelectorAll<HTMLElement>('button, a[href]')
+        if (!controls?.length) return
+        const first = controls[0]
+        const last = controls[controls.length - 1]
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault()
+          last.focus()
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault()
+          first.focus()
+        }
       }
     }
     document.addEventListener('keydown', keydown)
-    return () => document.removeEventListener('keydown', keydown)
+    return () => {
+      wideScreen.removeEventListener('change', resize)
+      document.removeEventListener('keydown', keydown)
+    }
   }, [open])
-  const close = () => {
-    setOpen(false)
-    menu.current?.focus()
-  }
+
   return (
     <div className={'frame' + (collapsed ? ' collapsed' : '') + (open ? ' menu-open' : '')}>
       <a
         className="skip"
         href="#content"
+        inert={open}
         onClick={(event) => {
           event.preventDefault()
-          document.getElementById('content')?.focus()
+          const content = document.getElementById('content')
+          content?.classList.add('skip-target')
+          content?.focus()
         }}
       >
         К содержимому
       </a>
-      <header className="mobile-bar">
-        <button ref={menu} aria-expanded={open} aria-controls="sidebar" onClick={() => setOpen(!open)}>
-          Меню
-        </button>
-        <strong>Хранилище</strong>
-      </header>
-      {open && <button aria-label="Закрыть меню" className="scrim" onClick={close} />}
-      <aside id="sidebar" ref={nav} aria-label="Навигация">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            G
-          </span>
-          <strong>Хранилище</strong>
+      {open && <div aria-hidden="true" className="menu-scrim" onClick={closeMenu} />}
+      <aside
+        id="sidebar"
+        className="console-sidebar"
+        ref={sidebar}
+        role={open ? 'dialog' : undefined}
+        aria-modal={open || undefined}
+        aria-label="Навигация"
+      >
+        <div className="sidebar-heading">
+          <Brand />
+          <button
+            type="button"
+            ref={dismiss}
+            className="chrome-button drawer-close"
+            aria-label="Закрыть меню"
+            onClick={closeMenu}
+          >
+            <Icon name="close" size={19} />
+          </button>
         </div>
-        <nav aria-label="Разделы консоли">
-          {visibleSections.map((id, index) => (
-            <a
-              key={id}
-              href={route(id)}
-              title={sections[id]}
-              aria-label={sections[id]}
-              aria-current={section === id ? 'page' : undefined}
-              ref={index === 0 ? firstLink : undefined}
+        <nav className="sidebar-navigation" aria-label="Разделы консоли">
+          {navigationGroups.map(({ label, items }) => {
+            const allowed = items.filter((item) => visibleSections.includes(item))
+            if (!allowed.length) return null
+            return (
+              <div className="sidebar-group" key={label}>
+                <span className="sidebar-caption">{label}</span>
+                {allowed.map((id) => (
+                  <a
+                    className="sidebar-link"
+                    key={id}
+                    href={route(id)}
+                    title={sections[id]}
+                    aria-label={sections[id]}
+                    aria-current={section === id ? 'page' : undefined}
+                    ref={id === visibleSections[0] ? firstLink : undefined}
+                    onClick={() => { if (open) closeMenu() }}
+                  >
+                    <Icon name={sectionIcons[id]} size={19} />
+                    <span className="sidebar-label">{sections[id]}</span>
+                  </a>
+                ))}
+              </div>
+            )
+          })}
+        </nav>
+        <footer className="sidebar-footer">
+          <button type="button" onClick={logout} title="Выйти" aria-label="Выйти" className="session-exit">
+            <Icon name="logout" size={18} />
+            <span className="sidebar-label">Выйти</span>
+          </button>
+        </footer>
+      </aside>
+      <div className="console-main" inert={open}>
+        <header className="console-toolbar">
+          <div className="toolbar-location">
+            <button
+              type="button"
+              className="chrome-button desktop-toggle"
+              aria-expanded={!collapsed}
+              aria-controls="sidebar"
+              aria-label={collapsed ? 'Развернуть панель' : 'Свернуть панель'}
+              title={collapsed ? 'Развернуть панель' : 'Свернуть панель'}
               onClick={() => {
-                if (open) close()
+                setCollapsed(!collapsed)
+                localStorage.setItem('geo.console.collapse', collapsed ? 'no' : 'yes')
               }}
             >
-              <span className="nav-icon" aria-hidden="true">
-                {{ buckets: '▤', policies: '≋', regions: '◎', accounts: '♙', operations: '↔' }[id]}
-              </span>
-              <span>{sections[id]}</span>
-            </a>
-          ))}
-        </nav>
-        <div className="preferences">
-          <label title="Тема">
-            <span>Тема</span>
-            <select aria-label="Тема" value={theme} onChange={(e) => setTheme(e.target.value)}>
-              <option value="auto">Системная</option>
-              <option value="light">Светлая</option>
-              <option value="dark">Тёмная</option>
-            </select>
-          </label>
-          <button onClick={logout} title="Выйти" aria-label="Выйти">
-            <span aria-hidden="true">↗</span>
-            <span>Выйти</span>
-          </button>
-          <button
-            className="collapse-toggle"
-            aria-expanded={!collapsed}
-            aria-controls="sidebar"
-            aria-label={collapsed ? 'Развернуть панель' : 'Свернуть панель'}
-            onClick={() => setCollapsed(!collapsed)}
-          >
-            <span aria-hidden="true">{collapsed ? '»' : '«'}</span>
-            <span>Свернуть</span>
-          </button>
-        </div>
-      </aside>
-      <main id="content" tabIndex={-1} className="workspace">
-        {children}
-      </main>
+              <Icon name="sidebar" size={21} />
+            </button>
+            <button
+              type="button"
+              className="chrome-button mobile-menu"
+              ref={menu}
+              aria-expanded={open}
+              aria-controls="sidebar"
+              aria-label="Меню"
+              title="Меню"
+              onClick={() => setOpen(true)}
+            >
+              <Icon name="sidebar" size={22} />
+            </button>
+            <span className="toolbar-divider" aria-hidden="true" />
+            <span className="workspace-path">
+              <span>Консоль</span>
+              <Icon name="chevronRight" size={13} />
+              <strong>{sections[section]}</strong>
+            </span>
+          </div>
+          <ThemeControl />
+        </header>
+        <main id="content" tabIndex={-1} className="workspace" onBlur={(event) => event.currentTarget.classList.remove('skip-target')}>
+          {children}
+        </main>
+      </div>
     </div>
   )
 }

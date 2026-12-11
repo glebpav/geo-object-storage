@@ -15,7 +15,7 @@ function Form({ initial, saved }: { initial: Routing; saved: () => void }) {
     [busy, setBusy] = useState(false)
   return (
     <form
-      className="toolbar"
+      className="settings-card settings-form"
       onSubmit={async (event) => {
         event.preventDefault()
         const data = new FormData(event.currentTarget)
@@ -34,7 +34,10 @@ function Form({ initial, saved }: { initial: Routing; saved: () => void }) {
         }
       }}
     >
-      <h2>Маршрутизация SDK · v{initial.version}</h2>
+      <div className="settings-heading">
+        <h2>Маршрутизация SDK</h2>
+        <small>Версия {initial.version}</small>
+      </div>
       <div className="field-grid">
         <label>
           Запасной регион
@@ -54,12 +57,18 @@ function Form({ initial, saved }: { initial: Routing; saved: () => void }) {
           </label>
         ))}
       </div>
-      <button disabled={busy}>Сохранить настройки маршрутизации</button>
+      <button className="primary" disabled={busy}>
+        Сохранить настройки маршрутизации
+      </button>
       {result && <p role="alert">{result}</p>}
     </form>
   )
 }
 export function RouteSettings() {
   const data = useResource(settings.routing)
-  return <Result resource={data}>{(value) => <Form initial={value} saved={data.retry} />}</Result>
+  return (
+    <Result resource={data}>
+      {(value) => <Form key={value.version} initial={value} saved={data.retry} />}
+    </Result>
+  )
 }

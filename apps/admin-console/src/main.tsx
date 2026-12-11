@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { beginLogin, clearSession, finishLogin } from './auth/session'
 import { Accounts } from './admin/Accounts'
@@ -7,14 +7,26 @@ import { Policies } from './admin/Policies'
 import { OperationSearch } from './admin/OperationSearch'
 import { Buckets, Objects } from './buckets/Buckets'
 import { ObjectCard } from './buckets/ObjectCard'
-import { allowedSections, Frame, useRoute } from './layout/Navigation'
+import { allowedSections, Brand, Frame, useRoute } from './layout/Navigation'
 import { OperationCard } from './operations/Operation'
 import { Result, useResource } from './layout/Resource'
 import { api } from './api/control'
+import { Icon } from './layout/Icon'
 import './style.css'
+import './layout/chrome.css'
 
 function Workspace({ logout }: { logout: () => void }) {
   const location = useRoute()
+  const page = JSON.stringify([
+    location.section, location.params.get('bucket'), location.params.get('key'), location.params.get('id'),
+  ])
+  const previousPage = useRef(page)
+  useLayoutEffect(() => {
+    if (previousPage.current === page) return
+    previousPage.current = page
+    document.getElementById('content')?.focus({ preventScroll: true })
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [page])
   return <WorkspaceRoute key={location.hash} location={location} logout={logout} />
 }
 
@@ -85,6 +97,9 @@ function Console({ initialAuth, initialError }: { initialAuth: boolean; initialE
   const [authenticated, setAuthenticated] = useState(initialAuth)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(initialError)
+  useEffect(() => {
+    if (!authenticated) document.title = 'Консоль хранилища · Geo Storage'
+  }, [authenticated])
   if (authenticated)
     return (
       <Workspace
@@ -97,35 +112,43 @@ function Console({ initialAuth, initialError }: { initialAuth: boolean; initialE
     )
   return (
     <main className="entry">
-      <div className="brand-mark" aria-hidden="true">
-        G
+      <div className="entry-shell">
+        <div className="entry-copy">
+          <Brand />
+          <div className="entry-content">
+            <h1>Консоль<br />хранилища</h1>
+            <p>Войдите, чтобы открыть доступные бакеты и управлять размещением объектов.</p>
+            {error && <p role="alert" className="entry-error">{error}</p>}
+            <button
+              className="primary"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true)
+                setError('')
+                try {
+                  await beginLogin()
+                } catch {
+                  setError('Не удалось начать вход. Проверьте HTTPS-соединение и повторите попытку.')
+                  setBusy(false)
+                }
+              }}
+            >
+              {busy ? 'Переход к входу…' : 'Войти в консоль'}
+              <Icon name="arrowRight" size={18} />
+            </button>
+          </div>
+        </div>
+        <div className="entry-art">
+          <img src="/art/storage.webp" width="1020" height="680" alt="" fetchPriority="high" />
+        </div>
       </div>
-      <h1>Консоль хранилища</h1>
-      <p>Войдите, чтобы открыть доступные бакеты и управлять размещением объектов.</p>
-      {error && <p role="alert">{error}</p>}
-      <button
-        className="primary"
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true)
-          setError('')
-          try {
-            await beginLogin()
-          } catch {
-            setError('Не удалось начать вход. Проверьте HTTPS-соединение и повторите попытку.')
-            setBusy(false)
-          }
-        }}
-      >
-        {busy ? 'Переход к входу…' : 'Войти в консоль'}
-      </button>
     </main>
   )
 }
 
 const root = createRoot(document.getElementById('root')!)
 root.render(
-  <main className="entry">
+  <main className="session-check">
     <p aria-live="polite">Проверка сеанса…</p>
   </main>,
 )

@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { Icon } from '../layout/Icon'
 import { useResource } from '../layout/Resource'
 import { accessToken } from '../auth/session'
 import { request } from '../api/control'
@@ -99,14 +100,15 @@ export function ObjectActions({
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
   return (
-    <div className="toolbar">
+    <section className="toolbar file-actions" aria-labelledby="object-actions-title">
+      <h2 id="object-actions-title">Действия с файлом</h2>
       {visibility.state.mode === 'ready' && visibility.state.value.mode === 'PUBLIC' && (
         <a href={publicUrl.href} target="_blank" rel="noopener noreferrer">
           Открыть публичный файл
         </a>
       )}
       <div>
-        <button
+        <button className="primary object-entry"
           disabled={busy}
           onClick={async () => {
             setBusy(true)
@@ -120,11 +122,11 @@ export function ObjectActions({
             }
           }}
         >
-          Скачать
+          <Icon name="download" size={16} />Скачать
         </button>
       </div>
       {canShare && (
-        <form
+        <form className="share-form"
           onSubmit={async (e) => {
             e.preventDefault()
             setBusy(true)
@@ -153,11 +155,11 @@ export function ObjectActions({
               onChange={(e) => setTtl(e.target.valueAsNumber)}
             />
           </label>
-          <button disabled={busy}>Выдать временную ссылку</button>
+          <button className="object-entry" disabled={busy}><Icon name="link" size={16} />Выдать временную ссылку</button>
         </form>
       )}
       {canShare && link && (
-        <div>
+        <div className="share-result">
           <label>
             Ссылка до {new Date(link.expiresAt).toLocaleString('ru')}
             <input readOnly value={link.url} onFocus={(e) => e.target.select()} />
@@ -169,6 +171,6 @@ export function ObjectActions({
         </div>
       )}
       {error && <p role="alert">{error}</p>}
-    </div>
+    </section>
   )
 }

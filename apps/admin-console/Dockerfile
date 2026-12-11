@@ -4,6 +4,7 @@ COPY apps/admin-console/package*.json ./
 RUN npm ci
 COPY apps/admin-console/index.html apps/admin-console/tsconfig.json ./
 COPY apps/admin-console/src ./src
+COPY apps/admin-console/public ./public
 ARG VITE_IDENTITY_URL=https://localhost:18447
 ARG VITE_CONTROL_URL=https://localhost:18443
 RUN npm run build

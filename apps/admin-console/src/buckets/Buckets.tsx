@@ -1,4 +1,6 @@
 import { useCallback, useState } from 'react'
+import { Icon } from '../layout/Icon'
+import { EmptyList } from '../layout/WorkspaceList'
 import { api, type ConsoleAccess } from '../api/control'
 import { BucketAccess, CreateBucket } from '../admin/BucketAccess'
 import { route } from '../layout/Navigation'
@@ -6,30 +8,51 @@ import { bytes, date, Result, useResource } from '../layout/Resource'
 
 export function Buckets({ canCreate }: { canCreate: boolean }) {
   const result = useResource(api.buckets)
+  const [filter, setFilter] = useState('')
   return (
     <>
-      <h1>Бакеты</h1>
-      {canCreate && <CreateBucket saved={result.retry} />}
-      <Result resource={result}>
-        {(data) =>
-          data.items.length ? (
-            <div className="rows">
-              {data.items.map((bucket) => (
-                <a
-                  className="row"
-                  key={bucket.id}
-                  href={route('buckets', { bucket: bucket.id, name: bucket.name })}
-                >
-                  <strong>{bucket.name}</strong>
-                  <span aria-hidden="true">›</span>
-                </a>
-              ))}
-            </div>
-          ) : (
-            <p>Нет доступных бакетов.</p>
-          )
-        }
-      </Result>
+      <header className="bucket-hero">
+        <div className="bucket-hero-content">
+          <h1>Бакеты</h1>
+          <p>Коллекции объектов и права доступа к ним.</p>
+          {canCreate && <CreateBucket saved={result.retry} />}
+        </div>
+      </header>
+      <section className="catalog-panel" aria-labelledby="bucket-list-title">
+        <header className="catalog-panel-head">
+          <h2 id="bucket-list-title">Каталог бакетов
+            {result.state.mode === 'ready' && <span className="result-count">{result.state.value.items.length}</span>}
+          </h2>
+          <div className="catalog-search">
+            <Icon name="search" size={17} />
+            <input name="bucketFilter" type="search" aria-label="Поиск бакетов" placeholder="Поиск по названию"
+              value={filter} onChange={(e) => setFilter(e.target.value)} autoComplete="off" spellCheck={false} />
+          </div>
+        </header>
+        <Result resource={result}>
+          {(data) => {
+            const search = filter.trim().toLocaleLowerCase('ru')
+            const items = data.items.filter((bucket) => bucket.name.toLocaleLowerCase('ru').includes(search))
+            if (!items.length) return <EmptyList kind={search ? 'search' : 'bucket'}
+              title={search ? 'Бакеты не найдены' : 'Нет доступных бакетов.'}
+              hint={search ? 'Попробуйте другое название.' : canCreate ? 'Создайте первый бакет для ваших объектов.' : undefined} />
+            return (
+              <ul className="bucket-list">
+                {items.map((bucket) => (
+                  <li key={bucket.id}>
+                    <a className="bucket-item" aria-label={bucket.name}
+                      href={route('buckets', { bucket: bucket.id, name: bucket.name })}>
+                      <span className="bucket-glyph"><Icon name="bucket" size={24} /></span>
+                      <span className="bucket-name"><strong>{bucket.name}</strong><code>{bucket.id}</code></span>
+                      <Icon name="chevronRight" size={16} />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )
+          }}
+        </Result>
+      </section>
     </>
   )
 }
@@ -62,22 +85,22 @@ export function Objects({
   return (
     <>
       <a className="crumb" href={route('buckets')}>
-        Бакеты
+        <Icon name="arrowLeft" size={15} /> Бакеты
       </a>
-      <h1>{name || bucket}</h1>
+      <header className="catalog-title"><div><h1>{name || bucket}</h1><p className="catalog-id"><Icon name="bucket" size={15} /><code>{bucket}</code></p></div></header>
       <nav aria-label="Вкладки бакета" className="tabs">
         <a
           aria-current={tab !== 'access' ? 'page' : undefined}
           href={route('buckets', { bucket, name, prefix, cursor })}
         >
-          Объекты
+          <Icon name="folder" size={16} /> Объекты
         </a>
         {access.manageAccess && (
           <a
             aria-current={tab === 'access' ? 'page' : undefined}
             href={route('buckets', { bucket, name, view: 'access' })}
           >
-            Доступ
+            <Icon name="shield" size={16} /> Доступ
           </a>
         )}
       </nav>
@@ -91,7 +114,7 @@ export function Objects({
         <>
           {access.listObjects && (
             <form
-              className="toolbar"
+              className="toolbar object-search-form"
               onSubmit={(e) => {
                 e.preventDefault()
                 location.hash = route('buckets', { bucket, name, prefix: draft })
@@ -100,6 +123,7 @@ export function Objects({
               <label htmlFor="prefix">Префикс ключа</label>
               <div className="actions">
                 <input
+                  name="prefix"
                   id="prefix"
                   type="search"
                   value={draft}
@@ -113,7 +137,7 @@ export function Objects({
             </form>
           )}
           {(access.readObjects || access.viewPlacement) && (
-            <details>
+            <details className="object-key-lookup">
               <summary>Открыть по известному ключу</summary>
               <form
                 className="toolbar"
@@ -124,7 +148,7 @@ export function Objects({
               >
                 <label>
                   Ключ объекта
-                  <input value={knownKey} required onChange={(e) => setKnownKey(e.target.value)} />
+                  <input name="knownKey" autoComplete="off" spellCheck={false} value={knownKey} required onChange={(e) => setKnownKey(e.target.value)} />
                 </label>
                 <button>Открыть карточку</button>
               </form>
@@ -135,13 +159,13 @@ export function Objects({
               {(data) => (
                 <>
                   {data.items.length ? (
-                    <div className="table-wrap">
-                      <table>
+                    <div className="catalog-table-shell catalog-panel" role="region" aria-label="Список объектов" tabIndex={0}>
+                      <table className="object-table">
                         <thead>
                           <tr>
-                            <th>Ключ</th>
-                            <th>Размер</th>
-                            <th>Опубликовано</th>
+                            <th scope="col">Ключ</th>
+                            <th scope="col">Размер</th>
+                            <th scope="col">Опубликовано</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -149,7 +173,8 @@ export function Objects({
                             <tr key={item.key}>
                               <td>
                                 {access.readObjects || access.viewPlacement ? (
-                                  <a href={route('buckets', { bucket, name, key: item.key, prefix, cursor })}>
+                                  <a className="object-entry" href={route('buckets', { bucket, name, key: item.key, prefix, cursor })}>
+                                    <Icon name="file" size={17} />
                                     {item.key}
                                   </a>
                                 ) : (
@@ -164,7 +189,8 @@ export function Objects({
                       </table>
                     </div>
                   ) : (
-                    <p>{prefix ? 'Для этого префикса объекты не найдены.' : 'Бакет пуст.'}</p>
+                    <EmptyList kind={prefix ? 'search' : 'folder'} title={prefix ? 'Для этого префикса объекты не найдены.' : 'Бакет пуст.'}
+                      hint={prefix ? 'Измените префикс и повторите поиск.' : 'Файлы можно загрузить через Java SDK.'} />
                   )}
                   <div className="actions">
                     {cursor && <a href={route('buckets', { bucket, name, prefix })}>К началу списка</a>}

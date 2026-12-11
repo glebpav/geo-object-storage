@@ -1,7 +1,10 @@
 import { useCallback } from 'react'
+import { Icon } from '../layout/Icon'
+import { route } from '../layout/Navigation'
+import { StatusBadge } from '../layout/WorkspaceList'
 import { api } from '../api/control'
 import type { Operation } from '../api/control'
-import { label, pending, Result, status, useResource } from '../layout/Resource'
+import { label, pending, Result, useResource } from '../layout/Resource'
 
 const isActive = (data: Operation) => pending(data.status)
 
@@ -10,16 +13,16 @@ export function OperationCard({ id }: { id: string }) {
   const operation = useResource(load, isActive)
   return (
     <>
-      <h1>Операция</h1>
-      <p className="revision">
-        <code>{id}</code>
-      </p>
+<a className="crumb" href={route('operations')}><Icon name="arrowLeft" size={15} />Журнал операций</a>
+      <header className="catalog-title">
+        <div><h1>Операция</h1><p className="catalog-id"><Icon name="activity" size={15} /><code>{id}</code></p></div>
+      </header>
       <Result resource={operation}>
         {(data) => (
           <>
             <dl className="facts">
               <dt>Состояние</dt>
-              <dd aria-live="polite">{status(data.status)}</dd>
+              <dd aria-live="polite"><StatusBadge value={data.status} /></dd>
               {data.initiator && (
                 <>
                   <dt>Инициатор</dt>
@@ -45,9 +48,9 @@ export function OperationCard({ id }: { id: string }) {
                 <div className="rows">
                   {data.steps.map((step) => (
                     <div className="row" key={step.id}>
-                      <strong>Регион {step.regionId}</strong>
+                      <strong className="object-entry"><Icon name="server" size={16} />Регион {step.regionId}</strong>
                       <span>
-                        {label(step.kind)} · {status(step.status)}
+                        {label(step.kind)} · <StatusBadge value={step.status} />
                       </span>
                     </div>
                   ))}

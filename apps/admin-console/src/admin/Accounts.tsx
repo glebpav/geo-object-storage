@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Icon } from '../layout/Icon'
+import './settings.css'
 import { administration } from '../api/administration'
 import type { Issued } from '../api/administration'
 import { api, request } from '../api/control'
@@ -7,9 +9,19 @@ import { Result, useResource } from '../layout/Resource'
 const message = (error: unknown) => (error instanceof Error ? error.message : 'Не удалось выполнить запрос.')
 export function Secret({ issued, close }: { issued: Issued; close: () => void }) {
   const [copied, setCopied] = useState(false)
+  const panel = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const trigger = document.activeElement
+    panel.current?.focus()
+    return () => {
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus()
+    }
+  }, [])
   return (
-    <section className="secret" aria-label="Выданные реквизиты">
-      <h2>{issued.secret ? 'Новые реквизиты' : 'Запрос уже был выполнен'}</h2>
+    <section ref={panel} tabIndex={-1} className="secret settings-secret" aria-label="Выданные реквизиты">
+      <h2>
+        <Icon name="key" /> {issued.secret ? 'Новые реквизиты' : 'Запрос уже был выполнен'}
+      </h2>
       <dl className="facts">
         <dt>Client ID</dt>
         <dd>
@@ -45,7 +57,7 @@ export function Secret({ issued, close }: { issued: Issued; close: () => void })
               }
             }}
           >
-            {copied ? 'Скопировано' : 'Скопировать секрет'}
+            <Icon name={copied ? 'check' : 'copy'} /> {copied ? 'Скопировано' : 'Скопировать секрет'}
           </button>
         )}
         <button onClick={close}>Закрыть</button>
@@ -96,7 +108,7 @@ function GrantToBucket({ subject }: { subject: string }) {
     <Result resource={buckets}>
       {(data) => (
         <form
-          className="toolbar"
+          className="settings-grant"
           onSubmit={async (e) => {
             e.preventDefault()
             setBusy(true)
@@ -164,7 +176,7 @@ export function Accounts() {
     <>
       <h1>Сервисные аккаунты</h1>
       <form
-        className="toolbar"
+        className="settings-card settings-form"
         onSubmit={(e) => {
           e.preventDefault()
           void run(async () => {
@@ -176,8 +188,9 @@ export function Accounts() {
           })
         }}
       >
+        <h2>Новое приложение</h2>
         <label htmlFor="account-name">Имя приложения</label>
-        <div className="actions">
+        <div className="settings-inline">
           <input
             id="account-name"
             name="name"
@@ -190,8 +203,8 @@ export function Accounts() {
               setRequestId(crypto.randomUUID())
             }}
           />
-          <button type="submit" disabled={busy}>
-            Создать аккаунт
+          <button className="primary" type="submit" disabled={busy}>
+            <Icon name="plus" /> Создать аккаунт
           </button>
         </div>
       </form>
@@ -203,26 +216,41 @@ export function Accounts() {
           close={() => setIssued(undefined)}
         />
       )}
+      <div className="settings-heading">
+        <h2>Зарегистрированные приложения</h2>
+      </div>
       <Result resource={accounts}>
         {(data) =>
           data.items.length ? (
-            <div className="rows">
+            <div className="settings-list">
               {data.items.map((a) => (
-                <article key={a.clientId}>
+                <article className="settings-item" key={a.clientId}>
                   <button
-                    className="expand"
+                    className="settings-item-toggle"
+                    aria-label={a.displayName}
                     aria-expanded={selected === a.subjectId}
                     onClick={() => setSelected(selected === a.subjectId ? undefined : a.subjectId)}
                   >
-                    {a.displayName}
+                    <span className="settings-symbol">
+                      <Icon name="user" />
+                    </span>
+                    <span className="settings-item-name">
+                      <strong>{a.displayName}</strong>
+                      <small>{a.clientId}</small>
+                    </span>
+                    <span className="settings-value">
+                      Активные секреты · {a.credentials.filter((credential) => !credential.disabled).length}
+                    </span>
+                    <Icon name="chevronRight" />
                   </button>
                   {selected === a.subjectId && (
-                    <div className="details">
+                    <div className="settings-item-body">
                       <p>
                         Субъект <code>{a.subjectId}</code>
                       </p>
+                      <h3>Реквизиты</h3>
                       {a.credentials.map((c) => (
-                        <div className="actions" key={c.credentialId}>
+                        <div className="settings-credential" key={c.credentialId}>
                           <code>{c.credentialId}</code>
                           {c.disabled ? (
                             'Отключён'
@@ -241,6 +269,7 @@ export function Accounts() {
                                 Заменить
                               </button>
                               <button
+                                className="settings-destructive"
                                 disabled={busy}
                                 onClick={() => {
                                   if (confirm('Отключить этот секрет для новых запросов токена?')) {
@@ -261,6 +290,7 @@ export function Accounts() {
                           accounts.retry()
                         }}
                       />
+                      <h3>Доступ к бакету</h3>
                       <GrantToBucket subject={a.subjectId} />
                     </div>
                   )}
@@ -268,7 +298,9 @@ export function Accounts() {
               ))}
             </div>
           ) : (
-            <p>Сервисные аккаунты ещё не созданы.</p>
+            <p className="settings-empty">
+              <Icon name="user" /> Сервисные аккаунты ещё не созданы.
+            </p>
           )
         }
       </Result>

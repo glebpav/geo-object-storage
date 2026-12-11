@@ -1,4 +1,6 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
+import { Icon } from '../layout/Icon'
+import { EmptyList } from '../layout/WorkspaceList'
 import { request } from '../api/control'
 import { administration } from '../api/administration'
 import { route } from '../layout/Navigation'
@@ -15,15 +17,46 @@ const roles: Record<string, string> = {
   OPERATOR: 'Оператор размещения',
 }
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Запрос не выполнен.')
-export function ReadMode({bucket,change}:{bucket:string;change:(id:string)=>void}) {
-  const path='/v1/buckets/'+encodeURIComponent(bucket)+'/read-mode'
-  const load=useCallback((signal:AbortSignal)=>request<{mode:string}>(path,{signal}),[path])
-  const current=useResource(load);const [busy,setBusy]=useState(false),[error,setError]=useState('')
-  const [requestId,setRequestId]=useState(()=>crypto.randomUUID())
-  return <Result resource={current}>{data=><div className="toolbar"><p>Режим чтения · {data.mode==='PUBLIC'?'Публичный':'Закрытый'}</p>
-    <button disabled={busy} onClick={async()=>{const next=data.mode==='PUBLIC'?'PRIVATE':'PUBLIC';if(!confirm(next==='PUBLIC'?'Разрешить любому пользователю читать объекты по известному ключу?':'Закрыть публичные запросы во всех регионах?'))return
-      setBusy(true);setError('');try{const result=await request<{operationId:string}>(path,{method:'PUT',body:JSON.stringify({requestId,mode:next})});change(result.operationId);setRequestId(crypto.randomUUID());current.retry()}catch(e){setError(errorText(e))}finally{setBusy(false)}
-    }}>{data.mode==='PUBLIC'?'Закрыть публичный доступ':'Включить публичное чтение'}</button>{error&&<p role="alert">{error}</p>}</div>}</Result>
+export function ReadMode({ bucket, change }: { bucket: string; change: (id: string) => void }) {
+  const path = '/v1/buckets/' + encodeURIComponent(bucket) + '/read-mode'
+  const load = useCallback((signal: AbortSignal) => request<{ mode: string }>(path, { signal }), [path])
+  const current = useResource(load)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID())
+  return (
+    <Result resource={current}>
+      {(data) => (
+        <section className="access-mode">
+          <span className="journal-entry-symbol"><Icon name={data.mode === 'PUBLIC' ? 'globe' : 'shield'} size={21} /></span>
+          <div><strong>Режим чтения · {data.mode === 'PUBLIC' ? 'Публичный' : 'Закрытый'}</strong></div>
+          <button disabled={busy} onClick={async () => {
+            const next = data.mode === 'PUBLIC' ? 'PRIVATE' : 'PUBLIC'
+            if (!confirm(next === 'PUBLIC'
+              ? 'Разрешить любому пользователю читать объекты по известному ключу?'
+              : 'Закрыть публичные запросы во всех регионах?')) return
+            setBusy(true)
+            setError('')
+            try {
+              const result = await request<{ operationId: string }>(path, {
+                method: 'PUT', body: JSON.stringify({ requestId, mode: next }),
+              })
+              change(result.operationId)
+              setRequestId(crypto.randomUUID())
+              current.retry()
+            } catch (error) {
+              setError(errorText(error))
+            } finally {
+              setBusy(false)
+            }
+          }}>
+            {data.mode === 'PUBLIC' ? 'Закрыть публичный доступ' : 'Включить публичное чтение'}
+          </button>
+          {error && <p role="alert">{error}</p>}
+        </section>
+      )}
+    </Result>
+  )
 }
 export function BucketAccess({ bucket }: { bucket: string }) {
   const path = '/v1/buckets/' + encodeURIComponent(bucket) + '/grants'
@@ -40,9 +73,11 @@ export function BucketAccess({ bucket }: { bucket: string }) {
   const [requests] = useState(() => new Map<string, string>())
   return (
     <>
-      <h2>Доступ к бакету</h2><ReadMode bucket={bucket} change={setOperation}/>
+      <h2>Доступ к бакету</h2>
+      <ReadMode bucket={bucket} change={setOperation} />
+      <h2>Назначения ролей</h2>
       <form
-        className="toolbar"
+        className="toolbar grant-form"
         onSubmit={async (e) => {
           e.preventDefault()
           setBusy(true)
@@ -61,7 +96,7 @@ export function BucketAccess({ bucket }: { bucket: string }) {
       >
         <label>
           Идентификатор субъекта
-          <input value={subject} required onChange={(e) => setSubject(e.target.value)} />
+          <input name="subjectId" autoComplete="off" spellCheck={false} value={subject} required onChange={(e) => setSubject(e.target.value)} />
         </label>
         <label>
           Роль
@@ -126,7 +161,7 @@ export function BucketAccess({ bucket }: { bucket: string }) {
               ))}
             </div>
           ) : (
-            <p>Назначений нет.</p>
+            <EmptyList kind="user" title="Назначений нет." />
           )
         }
       </Result>
@@ -144,17 +179,20 @@ export function CreateBucket({ saved }: { saved: () => void }) {
     [requestId, setRequest] = useState(() => crypto.randomUUID()),
     [result, setResult] = useState(''),
     [busy, setBusy] = useState(false)
+  const dialog = useRef<HTMLDialogElement>(null)
   return (
-    <details>
-      <summary>Создать бакет</summary>
-      <form
-        className="toolbar"
-        onSubmit={async (e) => {
-          e.preventDefault()
+    <>
+      <button type="button" className="primary bucket-create" onClick={() => dialog.current?.showModal()}>
+        <Icon name="plus" size={17} />Создать бакет
+      </button>
+      <dialog ref={dialog} onCancel={(event) => { if (busy) event.preventDefault() }} className="bucket-dialog" aria-labelledby="create-bucket-title">
+        <form onSubmit={async (event) => {
+          event.preventDefault()
           setBusy(true)
           setResult('')
           try {
             const bucket = await administration.createBucket(name, requestId)
+            dialog.current?.close()
             saved()
             location.hash = route('buckets', { bucket: bucket.id, name: bucket.name })
           } catch (error) {
@@ -162,23 +200,20 @@ export function CreateBucket({ saved }: { saved: () => void }) {
           } finally {
             setBusy(false)
           }
-        }}
-      >
-        <label>
-          Название бакета
-          <input
-            required
-            maxLength={63}
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value)
-              setRequest(crypto.randomUUID())
-            }}
-          />
-        </label>
-        <button disabled={busy}>Создать</button>
-        {result && <p role="alert">{result}</p>}
-      </form>
-    </details>
+        }}>
+          <h2 id="create-bucket-title">Новый бакет</h2>
+          <label>
+            Название бакета
+            <input name="bucketName" autoComplete="off" spellCheck={false} required maxLength={63} value={name}
+              onChange={(event) => { setName(event.target.value); setRequest(crypto.randomUUID()) }} />
+          </label>
+          {result && <p role="alert">{result}</p>}
+          <div className="dialog-actions">
+            <button type="button" disabled={busy} onClick={() => dialog.current?.close()}>Отмена</button>
+            <button className="primary" disabled={busy}>{busy ? 'Создание…' : 'Создать'}</button>
+          </div>
+        </form>
+      </dialog>
+    </>
   )
 }

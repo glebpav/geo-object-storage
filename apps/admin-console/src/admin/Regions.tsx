@@ -1,9 +1,11 @@
 import { useCallback, useState } from 'react'
 import { administration } from '../api/administration'
-import type { Issued } from '../api/administration'
+import type { Issued, Region } from '../api/administration'
 import { Result, useResource } from '../layout/Resource'
 import { IssueCredential, Secret } from './Accounts'
 import { RouteSettings } from './RouteSettings'
+import { Icon } from '../layout/Icon'
+import './settings.css'
 
 const states: Record<string, string> = {
   JOINING: 'Синхронизация',
@@ -13,6 +15,7 @@ const states: Record<string, string> = {
 export function Regions() {
   const regions = useResource(administration.regions)
   const [region, setRegion] = useState('')
+  const [instanceRegion, setInstanceRegion] = useState('')
   const [instance, setInstance] = useState('')
   const [peer, setPeer] = useState('')
   const [endpoint, setEndpoint] = useState('')
@@ -23,55 +26,51 @@ export function Regions() {
   const [tab, setTab] = useState('regions')
   const knownRegions = regions.state.mode === 'ready' ? regions.state.value.items : []
   const registered = knownRegions.find((item) => item.regionId === region)
-  const availablePeers = knownRegions.filter((item) =>
-    item.regionId !== region && !registered?.connectedPeers.includes(item.regionId),
+  const availablePeers = knownRegions.filter(
+    (item) => item.regionId !== region && !registered?.connectedPeers.includes(item.regionId),
   )
   const chosenPeer = availablePeers.some((item) => item.regionId === peer) ? peer : ''
   if (tab === 'routing')
     return (
       <>
         <h1>Регионы</h1>
-        <button onClick={() => setTab('regions')}>Вернуться к регионам</button>
+        <button className="settings-back" onClick={() => setTab('regions')}>
+          <Icon name="arrowLeft" /> Вернуться к регионам
+        </button>
         <RouteSettings />
       </>
     )
   return (
     <>
-      <h1>Регионы</h1>
-      <button onClick={() => setTab('routing')}>Настройки маршрутизации SDK</button>
+      <div className="settings-page-heading">
+        <h1>Регионы</h1>
+        <button onClick={() => setTab('routing')}>
+          <Icon name="sliders" /> Настройки маршрутизации SDK
+        </button>
+      </div>
+      <div className="settings-heading">
+        <h2>Региональные сервисы</h2>
+        <button onClick={regions.retry}>
+          <Icon name="refresh" /> Обновить состояние
+        </button>
+      </div>
       <Result resource={regions}>
-        {(data) => (
-          <div className="rows">
-            {data.items.map((r) => (
-              <div className="row" key={r.regionId}>
-                <div>
-                  <strong>Регион {r.regionId}</strong>
-                  <p>{r.endpoint}</p>
-                  <small>
-                    Экземпляров: {r.instances.length} · Ревизия {r.membershipRevision}
-                  </small>
-                  <p>
-                    {r.connectedPeers.length
-                      ? 'Сетевые связи модели: ' + r.connectedPeers.join(', ')
-                      : 'Сетевые связи модели ещё не заданы'}
-                  </p>
-                  {r.instances.map((i) => (
-                    <details key={i.clientId}>
-                      <summary>Экземпляр {i.clientId}</summary>
-                      <InstanceCredentials region={r.regionId} clientId={i.clientId} issued={setIssued} />
-                    </details>
-                  ))}
-                </div>
-                <span>{states[r.state] ?? r.state}</span>
-              </div>
-            ))}
-          </div>
-        )}
+        {({ items }) =>
+          items.length ? (
+            <div className="settings-region-grid">
+              {items.map((item) => (
+                <RegionCard key={item.regionId} region={item} issued={setIssued} />
+              ))}
+            </div>
+          ) : (
+            <p className="settings-empty">
+              <Icon name="globe" /> Нет зарегистрированных регионов.
+            </p>
+          )
+        }
       </Result>
-      <button onClick={regions.retry}>Обновить состояние</button>
-      <h2>Подключить регион</h2>
       <form
-        className="toolbar form-grid"
+        className="settings-card settings-form"
         onChange={() => setRequest(crypto.randomUUID())}
         onSubmit={async (e) => {
           e.preventDefault()
@@ -85,18 +84,24 @@ export function Regions() {
             cpuCostUnit: Number(form.get('cpu')),
           }
           try {
-            const links = chosenPeer ? [{
-              peerRegion: chosenPeer,
-              outbound: {
-                latencyMs: Number(form.get('outLatency')),
-                transferCostPerGb: Number(form.get('outPrice')),
-              },
-              inbound: {
-                latencyMs: Number(form.get('inLatency')),
-                transferCostPerGb: Number(form.get('inPrice')),
-              },
-            }] : []
+            const links = chosenPeer
+              ? [
+                  {
+                    peerRegion: chosenPeer,
+                    outbound: {
+                      latencyMs: Number(form.get('outLatency')),
+                      transferCostPerGb: Number(form.get('outPrice')),
+                    },
+                    inbound: {
+                      latencyMs: Number(form.get('inLatency')),
+                      transferCostPerGb: Number(form.get('inPrice')),
+                    },
+                  },
+                ]
+              : []
             await administration.registerRegion(region, endpoint, capacity, links)
+            setInstanceRegion(region)
+            setRequest(crypto.randomUUID())
             regions.retry()
           } catch (failure) {
             setError(failure instanceof Error ? failure.message : 'Регистрация не завершена.')
@@ -105,29 +110,32 @@ export function Regions() {
           }
         }}
       >
-        <label>
-          Регион
-          <input
-            name="region"
-            required
-            autoComplete="off"
-            value={region}
-            onChange={(e) => setRegion(e.target.value)}
-          />
-        </label>
+        <h2>Подключить регион</h2>
+        <div className="field-grid">
+          <label>
+            Регион
+            <input
+              name="region"
+              required
+              autoComplete="off"
+              value={region}
+              onChange={(e) => setRegion(e.target.value)}
+            />
+          </label>
 
-        <label>
-          Публичный HTTPS-адрес
-          <input
-            name="endpoint"
-            type="url"
-            required
-            autoComplete="off"
-            spellCheck={false}
-            value={endpoint}
-            onChange={(e) => setEndpoint(e.target.value)}
-          />
-        </label>
+          <label>
+            Публичный HTTPS-адрес
+            <input
+              name="endpoint"
+              type="url"
+              required
+              autoComplete="off"
+              spellCheck={false}
+              value={endpoint}
+              onChange={(e) => setEndpoint(e.target.value)}
+            />
+          </label>
+        </div>
         <fieldset>
           <legend>Исходные параметры нового региона для модели</legend>
           <div className="field-grid">
@@ -170,7 +178,9 @@ export function Regions() {
               >
                 <option value="">Выберите регион</option>
                 {availablePeers.map((item) => (
-                  <option key={item.regionId} value={item.regionId}>{item.regionId}</option>
+                  <option key={item.regionId} value={item.regionId}>
+                    {item.regionId}
+                  </option>
                 ))}
               </select>
             </label>
@@ -182,23 +192,22 @@ export function Regions() {
             )}
           </fieldset>
         )}
-        <button type="submit" disabled={busy || regions.state.mode !== 'ready'}>
+        <button className="primary" type="submit" disabled={busy || regions.state.mode !== 'ready'}>
           {registered ? 'Сохранить связи региона' : 'Зарегистрировать регион'}
         </button>
       </form>
-      <h2>Зарегистрировать экземпляр</h2>
       <Result resource={regions}>
         {(data) => (
           <form
-            className="toolbar"
+            className="settings-card settings-form"
             onSubmit={async (e) => {
               e.preventDefault()
               setError('')
               setBusy(true)
               try {
-                const current = data.items.find((r) => r.regionId === region)
+                const current = data.items.find((r) => r.regionId === instanceRegion)
                 if (!current) throw new Error('Выберите зарегистрированный регион.')
-                setIssued(await administration.enroll(region, request, instance, current.endpoint))
+                setIssued(await administration.enroll(instanceRegion, request, instance, current.endpoint))
                 regions.retry()
               } catch (failure) {
                 setError(failure instanceof Error ? failure.message : 'Не удалось выдать реквизиты.')
@@ -207,36 +216,39 @@ export function Regions() {
               }
             }}
           >
-            <label>
-              Регион экземпляра
-              <select
-                value={region}
-                required
-                onChange={(e) => {
-                  setRegion(e.target.value)
-                  setRequest(crypto.randomUUID())
-                }}
-              >
-                <option value="">Выберите регион</option>
-                {data.items.map((r) => (
-                  <option key={r.regionId} value={r.regionId}>
-                    {r.regionId}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Имя экземпляра
-              <input
-                value={instance}
-                required
-                name="instance"
-                onChange={(e) => {
-                  setInstance(e.target.value)
-                  setRequest(crypto.randomUUID())
-                }}
-              />
-            </label>
+            <h2>Зарегистрировать экземпляр</h2>
+            <div className="field-grid">
+              <label>
+                Регион экземпляра
+                <select
+                  value={instanceRegion}
+                  required
+                  onChange={(e) => {
+                    setInstanceRegion(e.target.value)
+                    setRequest(crypto.randomUUID())
+                  }}
+                >
+                  <option value="">Выберите регион</option>
+                  {data.items.map((r) => (
+                    <option key={r.regionId} value={r.regionId}>
+                      {r.regionId}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Имя экземпляра
+                <input
+                  value={instance}
+                  required
+                  name="instance"
+                  onChange={(e) => {
+                    setInstance(e.target.value)
+                    setRequest(crypto.randomUUID())
+                  }}
+                />
+              </label>
+            </div>
             <button disabled={busy}>Выдать реквизиты экземпляра</button>
           </form>
         )}
@@ -250,6 +262,56 @@ export function Regions() {
         />
       )}
     </>
+  )
+}
+
+function RegionCard({ region, issued }: { region: Region; issued: (data: Issued) => void }) {
+  const [expanded, setExpanded] = useState('')
+  return (
+    <article className="settings-region">
+      <header>
+        <span className="settings-symbol">
+          <Icon name="globe" />
+        </span>
+        <h3>Регион {region.regionId}</h3>
+      </header>
+      <span className="settings-state" data-state={region.state}>
+        {states[region.state] ?? region.state}
+      </span>
+      <p className="settings-endpoint">{region.endpoint}</p>
+      <dl>
+        <div>
+          <dt>Сетевые связи</dt>
+          <dd>{region.connectedPeers.join(', ') || 'Не заданы'}</dd>
+        </div>
+        <div>
+          <dt>Ревизия региона</dt>
+          <dd>{region.membershipRevision}</dd>
+        </div>
+      </dl>
+      <div className="settings-instances">
+        <h4>
+          Экземпляры <span>{region.instances.length}</span>
+        </h4>
+        {region.instances.map((instance) => (
+          <div key={instance.clientId}>
+            <button
+              className="settings-instance-toggle"
+              aria-label={'Экземпляр ' + instance.clientId}
+              aria-expanded={expanded === instance.clientId}
+              onClick={() => setExpanded(expanded === instance.clientId ? '' : instance.clientId)}
+            >
+              <Icon name="server" />
+              <span>{instance.clientId}</span>
+              <Icon name="chevronRight" />
+            </button>
+            {expanded === instance.clientId && (
+              <InstanceCredentials region={region.regionId} clientId={instance.clientId} issued={issued} />
+            )}
+          </div>
+        ))}
+      </div>
+    </article>
   )
 }
 
@@ -316,7 +378,7 @@ function InstanceCredentials({
       <Result resource={resource}>
         {(data) =>
           data.items.map((c) => (
-            <div className="actions" key={c.credentialId}>
+            <div className="settings-credential" key={c.credentialId}>
               <code>{c.credentialId}</code>
               {c.disabled ? (
                 'Отключён'
@@ -325,7 +387,11 @@ function InstanceCredentials({
                   <button disabled={busy} onClick={() => change(c.credentialId, true)}>
                     Заменить секрет
                   </button>
-                  <button disabled={busy} onClick={() => change(c.credentialId, false)}>
+                  <button
+                    className="settings-destructive"
+                    disabled={busy}
+                    onClick={() => change(c.credentialId, false)}
+                  >
                     Отключить секрет
                   </button>
                 </>

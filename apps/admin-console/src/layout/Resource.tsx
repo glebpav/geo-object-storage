@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ApiError } from '../api/control'
+import { Icon } from './Icon'
 
 type Resource<T> = { mode: 'loading' } | { mode: 'ready'; value: T } | { mode: 'error'; message: string }
 export function useResource<T>(load: (signal: AbortSignal) => Promise<T>, poll?: (value: T) => boolean) {
@@ -48,14 +49,16 @@ export function Result<T>({
   children: (value: T) => ReactNode
 }) {
   const { state, retry } = resource
-  if (state.mode === 'loading') return <p aria-live="polite">Загрузка…</p>
+  if (state.mode === 'loading')
+    return <p role="status" className="resource-loading"><span aria-hidden="true" />Загрузка…</p>
   if (state.mode === 'error')
     return (
-      <div role="alert">
-        <p>{state.message}</p>
-        <button className="link-button" onClick={retry}>
-          Повторить запрос
-        </button>
+      <div role="alert" className="resource-error">
+        <Icon name="alert" size={20} />
+        <div>
+          <p>{state.message}</p>
+          <button className="link-button" type="button" onClick={retry}>Повторить запрос</button>
+        </div>
       </div>
     )
   return children(state.value)
@@ -83,6 +86,8 @@ export function date(value?: string) {
 }
 export function status(value: string) {
   const labels: Record<string, string> = {
+    NEW: 'Создано',
+    REGISTERED: 'Зарегистрировано',
     READY: 'Готов',
     ACTIVE: 'Выполняется',
     STALE: 'Устарело',
@@ -91,6 +96,7 @@ export function status(value: string) {
     WAITING: 'Ожидает',
     PENDING: 'Ожидает',
     RUNNING: 'Выполняется',
+    IN_PROGRESS: 'Выполняется',
     SUCCEEDED: 'Завершено',
     COMPLETE: 'Завершено',
     COMPLETED: 'Завершено',
@@ -107,7 +113,7 @@ export function status(value: string) {
   return labels[value] ?? value
 }
 export function pending(value: string) {
-  return ['PENDING', 'WAITING', 'RUNNING', 'ACTIVE', 'QUEUED', 'PLANNED', 'IN_PROGRESS', 'ACCEPTED'].includes(
+  return ['NEW', 'REGISTERED', 'PENDING', 'WAITING', 'RUNNING', 'ACTIVE', 'QUEUED', 'PLANNED', 'IN_PROGRESS', 'ACCEPTED'].includes(
     value,
   )
 }
@@ -115,6 +121,14 @@ export function pending(value: string) {
 export function label(value: string) {
   const labels: Record<string, string> = {
     FIRST_PUBLICATION: 'Первая публикация',
+    CREATE: 'Создание объекта',
+    DELETE: 'Удаление объекта',
+    REPLACE: 'Замена редакции',
+    GRANT: 'Выдача доступа',
+    REVOKE: 'Отзыв доступа',
+    MODE: 'Изменение режима чтения',
+    PLAN_RECONCILIATION: 'Сверка размещения',
+    MISSING_REPLICA: 'Потеря копии',
     CLASS_ASSIGNMENT: 'Смена класса хранения',
     CONSTRAINT_VIOLATION: 'Нарушено ограничение класса',
     MANUAL: 'Запрос оператора',
