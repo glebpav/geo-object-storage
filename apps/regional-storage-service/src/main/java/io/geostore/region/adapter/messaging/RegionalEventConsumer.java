@@ -1,71 +1,152 @@
 package io.geostore.region.adapter.messaging;
 
-import io.geostore.region.application.usecase.access.ApplyBucketGrantUseCase;
-import io.geostore.region.application.boundary.PermissionsProjection;
-import io.geostore.region.application.usecase.read.ApplyCatalogRecordUseCase;
-import io.geostore.region.application.boundary.ReadAuthority;
+import io.geostore.region.adapter.recovery.CatalogReplay;
+import io.geostore.region.adapter.recovery.RegionalGate;
+
 import jakarta.annotation.PreDestroy;
-import java.time.Duration;
-import java.util.List;
-import java.util.Map;
-import org.apache.kafka.clients.consumer.KafkaConsumer;
+
+import org.apache.kafka.clients.consumer.*;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.ObjectMapper;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 
 @Component
 class RegionalEventConsumer {
-    private final ReadAuthority readAuthority;
-    private final ApplyBucketGrantUseCase applyBucketGrantUseCase;
-    private final ApplyCatalogRecordUseCase applyCatalogRecordUseCase;
-    private final ObjectMapper objectMapper;
-    private final KafkaConsumer<String,String> kafkaConsumer;
+    private final KafkaConsumer<String, String> kafkaConsumer;
+    private final RegionalGate regionalGate;
+    private final CatalogReplay catalogReplay;
+    private final TransactionTemplate transactionTemplate;
 
     RegionalEventConsumer(
-            ReadAuthority readAuthority,
-            ApplyBucketGrantUseCase applyBucketGrantUseCase,
-            ApplyCatalogRecordUseCase applyCatalogRecordUseCase,
-            ObjectMapper objectMapper,
-            @Value("${spring.kafka.bootstrap-servers}") String brokers,
-            @Value("${REGION_ID}") String regionId
+        RegionalGate regionalGate,
+        CatalogReplay catalogReplay,
+        TransactionTemplate transactionTemplate,
+        @Value("${spring.kafka.bootstrap-servers}") String brokers,
+        @Value("${REGION_ID}") String regionId
     ) {
-        this.readAuthority = readAuthority;
-        this.applyBucketGrantUseCase = applyBucketGrantUseCase;
-        this.applyCatalogRecordUseCase = applyCatalogRecordUseCase;
-        this.objectMapper = objectMapper;
-        kafkaConsumer = new KafkaConsumer<>(Map.of(
-                "bootstrap.servers", brokers,
-                "group.id", "catalog." + regionId,
-                "enable.auto.commit", false,
-                "auto.offset.reset", "earliest",
-                "max.poll.records", 1
-        ), new StringDeserializer(), new StringDeserializer());
-        kafkaConsumer.subscribe(List.of("bucket.permissions", "catalog.events"));
+        this.regionalGate = regionalGate;
+        this.catalogReplay = catalogReplay;
+        this.transactionTemplate = transactionTemplate;
+        kafkaConsumer =
+                new KafkaConsumer<>(
+                    Map.of(
+                        "bootstrap.servers",
+                        brokers,
+                        "group.id",
+                        "catalog." + regionId,
+                        "enable.auto.commit",
+                        false,
+                        "auto.offset.reset",
+                        "none",
+                        "max.poll.records",
+                        32
+                    ),
+                    new StringDeserializer(),
+                    new StringDeserializer()
+                );
+        kafkaConsumer.subscribe(
+            List.of(
+                "bucket.permissions",
+                "catalog.events"
+            ),
+            new ConsumerRebalanceListener() {
+                    @Override
+                    public void onPartitionsRevoked(
+                            java.util.Collection<TopicPartition> partitions) {}
+
+                    @Override
+                    public void onPartitionsAssigned(
+                            java.util.Collection<TopicPartition> partitions) {
+                        var offsets = regionalGate.offsets();
+                        for (var tp : partitions) {
+                            var checkpoint =
+                                    offsets.stream().filter(o -> matches(
+                                        o,
+                                        tp
+                                    )).findFirst();
+                            if (checkpoint.isPresent())
+                                kafkaConsumer.seek(
+                                    tp,
+                                    checkpoint.get().next()
+                                );
+                            else {
+                                // A newly added partition has no trusted starting position in this
+                                // projection.
+                                closeForSnapshot();
+                                kafkaConsumer.seekToBeginning(List.of(tp));
+                            }
+                        }
+                    }
+                }
+        );
+    }
+
+    private static boolean matches(
+        RegionalGate.Offset o,
+        TopicPartition tp
+    ) {
+        return o.topic().equals(tp.topic()) && o.partition() == tp.partition();
     }
 
     @Scheduled(fixedDelayString = "${catalog.poll-delay-ms:100}")
     public synchronized void consume() {
-        var records = kafkaConsumer.poll(Duration.ofMillis(200));
-        for (var record : records) {
-            try {
-                if (record.topic().equals("catalog.events")) {
-                    applyCatalogRecordUseCase.execute(record.value());
-                } else {
-                    var event = objectMapper.readValue(record.value(), PermissionsProjection.Event.class);
-                    applyBucketGrantUseCase.execute(event);
-                    if (event.barrierId() != null) {
-                        readAuthority.acknowledge(event.barrierId(),event.revision());
-                    }
+        var gate = regionalGate.status();
+        if (gate.generation() == null) return;
+        try {
+            // Reconcile group positions after a snapshot or a rebalance. PostgreSQL owns the
+            // applied offset.
+            var offsets = regionalGate.offsets();
+            for (var tp : kafkaConsumer.assignment()) {
+                var checkpoint = offsets.stream().filter(offset -> matches(
+                    offset,
+                    tp
+                )).findFirst();
+                if (checkpoint.isEmpty()) {
+                    closeForSnapshot();
+                    return;
                 }
-                kafkaConsumer.commitSync();
-            } catch (RuntimeException error) {
-                kafkaConsumer.seek(new TopicPartition(record.topic(), record.partition()), record.offset());
-                throw error;
+                long next = checkpoint.get().next();
+                if (kafkaConsumer.position(tp) != next) {
+                    kafkaConsumer.seek(
+                        tp,
+                        next
+                    );
+                }
             }
+            var records = kafkaConsumer.poll(Duration.ofMillis(150));
+            for (var tp : records.partitions()) {
+                for (var record : records.records(tp)) {
+                    long next = catalogReplay.apply(record);
+                    if (next != record.offset() + 1) {
+                        kafkaConsumer.seek(
+                            tp,
+                            next
+                        );
+                        break;
+                    }
+                    kafkaConsumer.commitSync(Map.of(
+                        tp,
+                        new OffsetAndMetadata(next)
+                    ));
+                }
+            }
+        } catch (OffsetOutOfRangeException missing) {
+            closeForSnapshot();
         }
+    }
+
+    private void closeForSnapshot() {
+        transactionTemplate.executeWithoutResult(
+                t -> {
+                    if (regionalGate.takeCoordinatorLock()) regionalGate.disable();
+                });
     }
 
     @PreDestroy

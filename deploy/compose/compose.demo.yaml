@@ -1,4 +1,4 @@
-name: geo-storage-demo
+name: geo-storage-diploma
 services:
 
   catalog-primary:
@@ -132,6 +132,8 @@ services:
       SPRING_DATASOURCE_URL: "jdbc:postgresql://catalog-primary:5432,catalog-standby:5432/catalog?targetServerType=primary"
       SERVICE_CLIENT_ID: "00000000-0000-4000-8000-000000000102"
     volumes:
+      - ./.local/transport/control-b.pem:/run/tls/service.pem:ro
+      - ./.local/transport/control-b.key:/run/tls/service.key:ro
       - ./.local/link-signing.pem:/run/secrets/link-signing.pem:ro
       - ./.local/control-db-app:/run/config/spring.datasource.password:ro
       - ./.local/control-b-client-secret:/run/secrets/client-secret:ro
@@ -141,6 +143,7 @@ services:
 
   control:
     environment:
+      TLS_SERVER_NAME: control
       UPSTREAM_SERVERS: "server control-a:8080 resolve; server control-b:8080 resolve;"
     depends_on:
       control-b: {condition: service_started}
@@ -151,6 +154,7 @@ services:
       REGION_ENDPOINTS: "A=https://localhost:18444,B=https://localhost:18445,C=https://localhost:18446"
 
   policy:
+    deploy: {replicas: 2}
     environment:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: "kafka-a:9092,kafka-b:9092,kafka-c:9092"
       REGION_ENDPOINTS: "A=https://localhost:18444,B=https://localhost:18445,C=https://localhost:18446"
@@ -170,6 +174,8 @@ services:
     env_file:
       - ./.local/b-s3.env
     volumes:
+      - ./.local/transport/storage-b1.pem:/run/tls/service.pem:ro
+      - ./.local/transport/storage-b1.key:/run/tls/service.key:ro
       - ./.local/regional-b-db-app:/run/config/spring.datasource.password:ro
       - ./.local/B1-client-secret:/run/secrets/client-secret:ro
       - ./.local/sources.tsv:/run/secrets/sources.tsv:ro
@@ -193,6 +199,8 @@ services:
     env_file:
       - ./.local/b-s3.env
     volumes:
+      - ./.local/transport/storage-b2.pem:/run/tls/service.pem:ro
+      - ./.local/transport/storage-b2.key:/run/tls/service.key:ro
       - ./.local/regional-b-db-app:/run/config/spring.datasource.password:ro
       - ./.local/B2-client-secret:/run/secrets/client-secret:ro
       - ./.local/sources.tsv:/run/secrets/sources.tsv:ro
@@ -216,6 +224,8 @@ services:
     env_file:
       - ./.local/c-s3.env
     volumes:
+      - ./.local/transport/storage-c1.pem:/run/tls/service.pem:ro
+      - ./.local/transport/storage-c1.key:/run/tls/service.key:ro
       - ./.local/regional-c-db-app:/run/config/spring.datasource.password:ro
       - ./.local/C1-client-secret:/run/secrets/client-secret:ro
       - ./.local/sources.tsv:/run/secrets/sources.tsv:ro
@@ -227,6 +237,7 @@ services:
   regional-b:
     extends: {file: common.yaml, service: proxy}
     environment:
+      TLS_SERVER_NAME: regional-b
       UPSTREAM_SERVERS: "server storage-b1:8080 resolve; server storage-b2:8080 resolve;"
     ports:
       - "127.0.0.1:18445:443"
@@ -237,6 +248,7 @@ services:
   regional-c:
     extends: {file: common.yaml, service: proxy}
     environment:
+      TLS_SERVER_NAME: regional-c
       UPSTREAM_SERVERS: "server storage-c1:8080 resolve;"
     ports:
       - "127.0.0.1:18446:443"

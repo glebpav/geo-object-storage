@@ -187,7 +187,7 @@ public class ReplicaAuditor {
                                                     .sql(
                                                             """
                                                             SELECT id FROM local_representation WHERE id=? AND physical_key=?
-                                                            AND state IN ('REGISTERED','VERIFIED','PLACED') FOR SHARE
+                                                            AND state IN ('REGISTERED','VERIFIED','PLACED','RECOVERING') FOR SHARE
                                                             """)
                                                     .params(
                                                         audit.id,
@@ -237,8 +237,12 @@ public class ReplicaAuditor {
                     jdbcClient
                             .sql(
                                     """
-                                    UPDATE replica_audit SET claim_id=NULL,first_problem_at=NULL,problem=NULL,due_at=now()+interval '6 hours'
-                                    WHERE representation_id=? AND claim_id=?
+                                    WITH verified AS (
+                                      UPDATE replica_audit SET claim_id=NULL,first_problem_at=NULL,problem=NULL,due_at=now()+interval '6 hours'
+                                      WHERE representation_id=? AND claim_id=? RETURNING representation_id,physical_key
+                                    )
+                                    UPDATE local_representation p SET state='PLACED' FROM verified v
+                                    WHERE p.id=v.representation_id AND p.physical_key=v.physical_key AND p.state='RECOVERING'
                                     """)
                             .params(
                                 audit.id,

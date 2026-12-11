@@ -29,3 +29,6 @@ databaseChangeLog:
   - include:
       file: 013-scheduling.yaml
       relativeToChangelogFile: true
+  - include:
+      file: 014-region-recovery.yaml
+      relativeToChangelogFile: true

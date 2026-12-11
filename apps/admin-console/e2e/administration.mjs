@@ -104,9 +104,11 @@ try {
   assert.equal(credentials.status, 200)
   const application = JSON.parse(credentials.bytes).access_token
   await secret.getByRole('button', { name: 'Закрыть' }).click()
-  const account=page.getByRole('button',{name:accountName,exact:true});await account.waitFor();if(await account.getAttribute('aria-expanded')!=='true')await account.click()
-  await page.getByRole('combobox',{name:/^Бакет/}).selectOption(bucket)
-  await page.getByRole('combobox',{name:/^Роль/}).selectOption('BUCKET_ADMIN')
+  const account = page.getByRole('button', { name: accountName, exact: true })
+  await account.waitFor()
+  if ((await account.getAttribute('aria-expanded')) !== 'true') await account.click()
+  await page.getByRole('combobox', { name: /^Бакет/ }).selectOption(bucket)
+  await page.getByRole('combobox', { name: /^Роль/ }).selectOption('BUCKET_ADMIN')
   await page.getByRole('button', { name: 'Назначить роль' }).click()
   await page.getByText('Назначение сохранено в основном каталоге.').waitFor()
   const grant = async (role) => {
@@ -169,22 +171,43 @@ try {
     assert.deepEqual(Buffer.concat(chunks), content)
     await page.getByRole('button', { name: 'Выдать временную ссылку', exact: true }).click()
     const link = await page.getByLabel(/Ссылка до/).inputValue()
-    const opened=page.context().waitForEvent('response',r=>new URL(r.url()).pathname==='/public/v1/download')
-    await page.getByRole('link',{name:'Открыть временную ссылку'}).click();assert.equal((await opened).status(),200)
+    const opened = page
+      .context()
+      .waitForEvent('response', (r) => new URL(r.url()).pathname === '/public/v1/download')
+    await page.getByRole('link', { name: 'Открыть временную ссылку' }).click()
+    assert.equal((await opened).status(), 200)
     const redirect = await call(link)
     assert.equal(redirect.status, 307)
     assert.deepEqual((await call(redirect.headers.location)).bytes, content)
     await page.getByRole('button', { name: 'Скрыть ссылку' }).click()
   }
-  const modeOp=randomUUID()
-  const published=await call(center+path+'/read-mode','PUT',{...bearer(application),'Content-Type':'application/json'},json({mode:'PUBLIC',requestId:modeOp}));assert([200,202].includes(published.status));
-  await until('public mode in all regions',async()=>JSON.parse((await call(center+'/v1/admin/operations/'+modeOp,'GET',bearer(application))).bytes).status==='SUCCEEDED')
-  await page.getByRole('link',{name:'Размещение',exact:true}).click();await page.getByRole('link',{name:'Файл',exact:true}).click()
-  for(const theme of ['dark','light']) {
-    await page.getByLabel('Тема',{exact:true}).selectOption(theme)
-    const publicLink=page.getByRole('link',{name:'Открыть публичный файл'});const url=await publicLink.getAttribute('href')
-    const loaded=page.context().waitForEvent('response',r=>new URL(r.url()).pathname==='/public/v1/download');await publicLink.click();assert.equal((await loaded).status(),200)
-    const location=(await call(url)).headers.location;assert.deepEqual((await call(location)).bytes,content)
+  const modeOp = randomUUID()
+  const published = await call(
+    center + path + '/read-mode',
+    'PUT',
+    { ...bearer(application), 'Content-Type': 'application/json' },
+    json({ mode: 'PUBLIC', requestId: modeOp }),
+  )
+  assert([200, 202].includes(published.status))
+  await until(
+    'public mode in all regions',
+    async () =>
+      JSON.parse((await call(center + '/v1/admin/operations/' + modeOp, 'GET', bearer(application))).bytes)
+        .status === 'SUCCEEDED',
+  )
+  await page.getByRole('link', { name: 'Размещение', exact: true }).click()
+  await page.getByRole('link', { name: 'Файл', exact: true }).click()
+  for (const theme of ['dark', 'light']) {
+    await page.getByLabel('Тема', { exact: true }).selectOption(theme)
+    const publicLink = page.getByRole('link', { name: 'Открыть публичный файл' })
+    const url = await publicLink.getAttribute('href')
+    const loaded = page
+      .context()
+      .waitForEvent('response', (r) => new URL(r.url()).pathname === '/public/v1/download')
+    await publicLink.click()
+    assert.equal((await loaded).status(), 200)
+    const location = (await call(url)).headers.location
+    assert.deepEqual((await call(location)).bytes, content)
   }
   await section('Регионы')
   const region = 'D-' + suffix

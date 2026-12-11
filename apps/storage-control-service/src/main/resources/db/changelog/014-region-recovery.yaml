@@ -1,0 +1,9 @@
+databaseChangeLog:
+  - changeSet:
+      id: 014-region-recovery
+      author: geo-object-storage
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE region_recovery(region_id text PRIMARY KEY REFERENCES region, generation uuid NOT NULL,
+                last_snapshot_at timestamptz, admitted_at timestamptz);

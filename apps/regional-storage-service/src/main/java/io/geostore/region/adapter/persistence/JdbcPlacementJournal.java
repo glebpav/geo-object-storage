@@ -50,7 +50,7 @@ public class JdbcPlacementJournal implements PlacementJournal {
                 .sql(
                         """
                         UPDATE local_representation SET state='RETIRED'
-                        WHERE id=? AND physical_key=? AND state IN ('PLACED','VERIFIED','REGISTERED','RETIRED')
+                        WHERE id=? AND physical_key=? AND state IN ('PLACED','VERIFIED','REGISTERED','RECOVERING','RETIRED')
                         """)
                 .params(
                     attempt.representationId(),

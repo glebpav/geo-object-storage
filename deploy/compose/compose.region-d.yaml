@@ -1,0 +1,61 @@
+# Apply with compose.yaml and compose.demo.yaml after enroll-region-d.py.
+# Recreate existing regional workers with this overlay to make D a physical source of future copies.
+x-region-d: &region-d
+  extends: {file: common.yaml, service: jvm}
+  image: geo-object-storage/regional-storage-service:local
+  build: {context: ../.., dockerfile: apps/regional-storage-service/Dockerfile}
+  depends_on:
+    regional-db-d: {condition: service_healthy}
+    s3-d: {condition: service_healthy}
+    kafka-init: {condition: service_completed_successfully}
+x-d-env: &d-env
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka-a:9092,kafka-b:9092,kafka-c:9092
+  REGION_ID: D
+  REGION_ENDPOINTS: A=https://localhost:18444,B=https://localhost:18445,C=https://localhost:18446,D=https://localhost:18449
+  S3_ENDPOINT: http://s3-d:8333
+  SPRING_DATASOURCE_URL: jdbc:postgresql://regional-db-d:5432/regional
+services:
+  regional-db-d:
+    extends: {file: common.yaml, service: postgres}
+    environment: {POSTGRES_DB: regional}
+    volumes:
+      - regional-db-d-data:/var/lib/postgresql
+      - ./.local/region-d/db-app:/run/secrets/db-app:ro
+      - ./.local/region-d/db-admin:/run/secrets/db-admin:ro
+  s3-d:
+    extends: {file: common.yaml, service: s3}
+    env_file: ./.local/region-d/storage.env
+    volumes:
+      - s3-d-data:/data
+      - ./.local/region-d/s3.json:/etc/geo/s3.json:ro
+  storage-d1:
+    <<: *region-d
+    environment: {<<: *d-env, INSTANCE_ID: D1}
+    env_file: [./.local/region-d/storage.env, ./.local/region-d/D1.env]
+    volumes:
+      - ./.local/transport/storage-d1.pem:/run/tls/service.pem:ro
+      - ./.local/transport/storage-d1.key:/run/tls/service.key:ro
+      - ./.local/region-d/db-app:/run/config/spring.datasource.password:ro
+      - ./.local/region-d/D1-secret:/run/secrets/client-secret:ro
+      - ./.local/region-d/sources.tsv:/run/secrets/sources.tsv:ro
+  storage-d2:
+    <<: *region-d
+    environment: {<<: *d-env, INSTANCE_ID: D2}
+    env_file: [./.local/region-d/storage.env, ./.local/region-d/D2.env]
+    volumes:
+      - ./.local/transport/storage-d2.pem:/run/tls/service.pem:ro
+      - ./.local/transport/storage-d2.key:/run/tls/service.key:ro
+      - ./.local/region-d/db-app:/run/config/spring.datasource.password:ro
+      - ./.local/region-d/D2-secret:/run/secrets/client-secret:ro
+      - ./.local/region-d/sources.tsv:/run/secrets/sources.tsv:ro
+  regional-d:
+    extends: {file: common.yaml, service: proxy}
+    environment:
+      UPSTREAM_SERVERS: 'server storage-d1:8080 resolve; server storage-d2:8080 resolve;'
+      TLS_SERVER_NAME: regional-d
+    ports: ["127.0.0.1:18449:443"]
+  storage-a1: {volumes: [./.local/region-d/sources.tsv:/run/secrets/sources.tsv:ro]}
+  storage-b1: {volumes: [./.local/region-d/sources.tsv:/run/secrets/sources.tsv:ro]}
+  storage-b2: {volumes: [./.local/region-d/sources.tsv:/run/secrets/sources.tsv:ro]}
+  storage-c1: {volumes: [./.local/region-d/sources.tsv:/run/secrets/sources.tsv:ro]}
+volumes: {regional-db-d-data: {}, s3-d-data: {}}

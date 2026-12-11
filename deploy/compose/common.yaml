@@ -42,24 +42,41 @@ services:
   proxy:
     image: nginx:alpine@sha256:df221db836e1754089190208cee7eeda94f233197056426eda74a43ab1abeac2
     environment:
-      NGINX_ENVSUBST_FILTER: ^UPSTREAM_SERVERS$
+      NGINX_ENVSUBST_FILTER: ^(UPSTREAM_SERVERS|UPSTREAM_SCHEME|TLS_SERVER_NAME)$
+      UPSTREAM_SCHEME: https
+      TLS_SERVER_NAME: localhost
     volumes:
+      - ./.local/transport/ca.pem:/etc/geo/ca.pem:ro
       - ./config/proxy.template:/etc/nginx/templates/default.conf.template:ro
       - ./.local/tls.pem:/etc/geo/tls.pem:ro
       - ./.local/tls-key.pem:/etc/geo/tls-key.pem:ro
   jvm:
     environment:
       SERVER_PORT: 8080
-      JAVA_TOOL_OPTIONS: "-Xms32m -Xmx192m"
+      JAVA_TOOL_OPTIONS: "-Xms32m -Xmx192m -Djavax.net.ssl.trustStore=/run/tls/trust.p12 -Djavax.net.ssl.trustStorePassword=changeit"
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
+      SERVER_SSL_ENABLED: "true"
+      SERVER_SSL_CERTIFICATE: file:/run/tls/service.pem
+      SERVER_SSL_CERTIFICATE_PRIVATE_KEY: file:/run/tls/service.key
       SPRING_CONFIG_IMPORT: optional:configtree:/run/config/
       SPRING_DATASOURCE_USERNAME: geo_app
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka-a:9092
-      CONTROL_URL: http://control:8080
-      IDENTITY_URL: http://identity:8080
+      CONTROL_URL: https://control
+      IDENTITY_URL: https://identity:8080
       IDENTITY_ISSUER: https://localhost:18447
-      IDENTITY_JWKS_URI: http://identity:8080/oauth2/jwks
+      IDENTITY_JWKS_URI: https://identity:8080/oauth2/jwks
       REGION_ENDPOINTS: A=https://localhost:18444
       PLACEMENT_SOURCES_FILE: /run/secrets/sources.tsv
       SERVICE_CLIENT_SECRET_FILE: /run/secrets/client-secret
       SPRING_KAFKA_PRODUCER_ACKS: all
       SPRING_KAFKA_CONSUMER_ENABLE_AUTO_COMMIT: "false"
+    volumes:
+      - ./config/ready.sh:/opt/geo/ready.sh:ro
+      - ./.local/transport/trust.p12:/run/tls/trust.p12:ro
+      - ./.local/transport/ca.pem:/run/tls/ca.pem:ro
+    healthcheck:
+      test: ["CMD", "sh", "/opt/geo/ready.sh"]
+      interval: 5s
+      timeout: 4s
+      retries: 36

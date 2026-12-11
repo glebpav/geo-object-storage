@@ -41,15 +41,19 @@ def main():
             time.sleep(.25)
         else:
             raise RuntimeError("Read right unavailable")
-    def put(key, data):
+    def put(key, data, content_type="application/octet-stream"):
         request = urllib.request.Request(regions[0]+path+"/object?key="+key,method="PUT",data=data,
-                                         headers={**owner,"X-Operation-Id":str(uuid.uuid4()),"Content-Type":"application/octet-stream"})
+                                         headers={**owner,"X-Operation-Id":str(uuid.uuid4()),"Content-Type":content_type})
         with probe.client.open(request,timeout=20) as response:
             return json.load(response)["revisionId"]
     def get_json(suffix):
         return json.loads(probe.request(center+path+suffix,headers=owner)[2])
     payload = b"regional read\x00"
     digest = hashlib.sha256(payload).hexdigest()
+    form_bytes=b"literal=100%&invalid_escape=%FF%\x00"
+    put("opaque-form",form_bytes,"application/x-www-form-urlencoded")
+    assert probe.request(regions[0]+path+"/object?key=opaque-form",headers=owner)[2]==form_bytes
+
     a = put("reports/a",payload)
     c = put("reports/c",b"sample c")
     listing = "/objects?prefix=reports%2F&limit=1"

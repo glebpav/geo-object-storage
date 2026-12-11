@@ -24,6 +24,7 @@ if [ ! -f tls.pem ]; then
         -keyout tls-key.pem -out tls.pem -subj '/CN=localhost' \
         -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1,DNS:control,DNS:regional-a,DNS:regional-b,DNS:regional-c'
 fi
+sh ../config/transport.sh
 for region in a b c; do
     secret "$region-s3-secret"
     secret "$region-reader-secret"

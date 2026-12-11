@@ -81,16 +81,28 @@ export function ObjectActions({
   objectKey: string
   file: Metadata
 }) {
-  const loadMode=useCallback((signal:AbortSignal)=>request<{mode:string}>('/v1/buckets/'+encodeURIComponent(bucket)+'/read-mode',{signal}),[bucket]);
-  const visibility=useResource(loadMode)
-  const publicUrl=new URL('/public/v1/objects',import.meta.env.VITE_CONTROL_URL??'https://localhost:18443');publicUrl.search=new URLSearchParams({bucketId:bucket,key:objectKey}).toString()
+  const loadMode = useCallback(
+    (signal: AbortSignal) =>
+      request<{ mode: string }>('/v1/buckets/' + encodeURIComponent(bucket) + '/read-mode', { signal }),
+    [bucket],
+  )
+  const visibility = useResource(loadMode)
+  const publicUrl = new URL(
+    '/public/v1/objects',
+    import.meta.env.VITE_CONTROL_URL ?? 'https://localhost:18443',
+  )
+  publicUrl.search = new URLSearchParams({ bucketId: bucket, key: objectKey }).toString()
   const [ttl, setTtl] = useState(300),
     [link, setLink] = useState<{ url: string; expiresAt: string }>(),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
   return (
     <div className="toolbar">
-      {visibility.state.mode==='ready' && visibility.state.value.mode==='PUBLIC' && <a href={publicUrl.href} target="_blank" rel="noopener noreferrer">Открыть публичный файл</a>}
+      {visibility.state.mode === 'ready' && visibility.state.value.mode === 'PUBLIC' && (
+        <a href={publicUrl.href} target="_blank" rel="noopener noreferrer">
+          Открыть публичный файл
+        </a>
+      )}
       <div>
         <button
           disabled={busy}
@@ -146,7 +158,10 @@ export function ObjectActions({
             Ссылка до {new Date(link.expiresAt).toLocaleString('ru')}
             <input readOnly value={link.url} onFocus={(e) => e.target.select()} />
           </label>
-          <a href={link.url} target="_blank" rel="noopener noreferrer">Открыть временную ссылку</a> <button onClick={() => setLink(undefined)}>Скрыть ссылку</button>
+          <a href={link.url} target="_blank" rel="noopener noreferrer">
+            Открыть временную ссылку
+          </a>{' '}
+          <button onClick={() => setLink(undefined)}>Скрыть ссылку</button>
         </div>
       )}
       {error && <p role="alert">{error}</p>}

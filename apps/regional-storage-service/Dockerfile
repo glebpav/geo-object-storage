@@ -9,6 +9,7 @@ RUN --mount=type=cache,target=/root/.gradle,sharing=locked ./gradlew --no-daemon
 FROM eclipse-temurin:25-jre
 WORKDIR /app
 COPY --from=build /workspace/apps/regional-storage-service/build/libs/app.jar /app/service.jar
+COPY --chmod=0555 apps/regional-storage-service/start.sh /app/start.sh
 USER 10001:10001
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "/app/service.jar"]
+ENTRYPOINT ["/app/start.sh"]

@@ -76,6 +76,8 @@ services:
       IDENTITY_CLIENTS_FILE: "/run/secrets/clients.tsv"
       IDENTITY_ADMIN_PASSWORD_FILE: "/run/secrets/admin-password"
     volumes:
+      - ./.local/transport/identity.pem:/run/tls/service.pem:ro
+      - ./.local/transport/identity.key:/run/tls/service.key:ro
       - ./.local/identity-db-app:/run/config/spring.datasource.password:ro
       - ./.local/signing-key.pem:/run/secrets/signing-key.pem:ro
       - ./.local/identity-clients.tsv:/run/secrets/clients.tsv:ro
@@ -93,6 +95,8 @@ services:
       SPRING_DATASOURCE_URL: "jdbc:postgresql://catalog-primary:5432/catalog"
       SERVICE_CLIENT_ID: "00000000-0000-4000-8000-000000000101"
     volumes:
+      - ./.local/transport/control-a.pem:/run/tls/service.pem:ro
+      - ./.local/transport/control-a.key:/run/tls/service.key:ro
       - ./.local/link-signing.pem:/run/secrets/link-signing.pem:ro
       - ./.local/control-db-app:/run/config/spring.datasource.password:ro
       - ./.local/control-a-client-secret:/run/secrets/client-secret:ro
@@ -113,6 +117,8 @@ services:
     env_file:
       - ./.local/a-s3.env
     volumes:
+      - ./.local/transport/storage-a1.pem:/run/tls/service.pem:ro
+      - ./.local/transport/storage-a1.key:/run/tls/service.key:ro
       - ./.local/regional-a-db-app:/run/config/spring.datasource.password:ro
       - ./.local/A1-client-secret:/run/secrets/client-secret:ro
       - ./.local/sources.tsv:/run/secrets/sources.tsv:ro
@@ -128,6 +134,8 @@ services:
     environment:
       SERVICE_CLIENT_ID: "00000000-0000-4000-8000-000000000103"
     volumes:
+      - ./.local/transport/policy.pem:/run/tls/service.pem:ro
+      - ./.local/transport/policy.key:/run/tls/service.key:ro
       - ./.local/policy-client-secret:/run/secrets/client-secret:ro
     depends_on:
       kafka-init: {condition: service_completed_successfully}
@@ -139,6 +147,7 @@ services:
   control:
     extends: {file: common.yaml, service: proxy}
     environment:
+      TLS_SERVER_NAME: control
       UPSTREAM_SERVERS: "server control-a:8080 resolve;"
     ports:
       - "127.0.0.1:18443:443"
@@ -148,6 +157,7 @@ services:
   regional-a:
     extends: {file: common.yaml, service: proxy}
     environment:
+      TLS_SERVER_NAME: regional-a
       UPSTREAM_SERVERS: "server storage-a1:8080 resolve;"
     ports:
       - "127.0.0.1:18444:443"
@@ -157,6 +167,7 @@ services:
   identity-public:
     extends: {file: common.yaml, service: proxy}
     environment:
+      TLS_SERVER_NAME: identity
       UPSTREAM_SERVERS: "server identity:8080 resolve;"
     ports:
       - "127.0.0.1:18447:443"
@@ -166,6 +177,7 @@ services:
   console-public:
     extends: {file: common.yaml, service: proxy}
     environment:
+      UPSTREAM_SCHEME: http
       UPSTREAM_SERVERS: "server console:80 resolve;"
     ports:
       - "127.0.0.1:18448:443"

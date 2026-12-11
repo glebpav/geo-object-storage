@@ -1,0 +1,15 @@
+databaseChangeLog:
+  - changeSet:
+      id: 014-region-recovery
+      author: geo-object-storage
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE region_gate ADD COLUMN generation uuid, ADD COLUMN live_until timestamptz;
+              CREATE TABLE catalog_offset(topic text NOT NULL, partition_no integer NOT NULL, next_offset bigint NOT NULL,
+                PRIMARY KEY(topic,partition_no));
+              CREATE TABLE recovery_ack(barrier_id uuid PRIMARY KEY, revision bigint NOT NULL);
+              ALTER TABLE local_representation ADD COLUMN recovered_from_catalog boolean NOT NULL DEFAULT false;
+              ALTER TABLE local_representation DROP CONSTRAINT ck_local_origin,
+                ADD CONSTRAINT ck_local_origin CHECK(recovered_from_catalog OR (step_id IS NOT NULL AND attempt_no IS NOT NULL)
+                OR (owner_id IS NOT NULL AND operation_id IS NOT NULL AND bucket_id IS NOT NULL AND object_key IS NOT NULL AND content_type IS NOT NULL));
