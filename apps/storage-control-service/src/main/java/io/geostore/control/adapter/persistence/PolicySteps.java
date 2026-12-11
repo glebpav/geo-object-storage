@@ -31,6 +31,13 @@ public class PolicySteps {
         List<Evaluations.Target> targets,
         int deficit
     ) {
+        jdbcClient.sql("""
+                UPDATE policy_plan SET state='SUPERSEDED'
+                WHERE revision_id=? AND id<>? AND state IN ('ACTIVE','RUNNING','DEFICIT')
+                """).params(
+                    revisionId,
+                    planId
+                ).update();
         var ready =
                 jdbcClient
                         .sql(
@@ -53,9 +60,18 @@ public class PolicySteps {
             if (ready.stream().noneMatch(r -> r.id().equals(target.sourceRepresentationId()))) {
                 throw new IllegalArgumentException("Source is not ready");
             }
+            String kind = local.isPresent() ? "RECOMPRESS" : "COPY";
+            if (adoptTransfer(
+                planId,
+                revisionId,
+                kind,
+                target
+            )) {
+                continue;
+            }
             add(
                 planId,
-                local.isPresent() ? "RECOMPRESS" : "COPY",
+                kind,
                 target.region(),
                 target.sourceRepresentationId(),
                 target.profile(),
@@ -76,10 +92,36 @@ public class PolicySteps {
                 }
             }
         }
+        jdbcClient.sql("""
+                UPDATE policy_step s SET state=t.next_state FROM superseded_step_transition t
+                WHERE s.id=t.id AND t.revision_id=? AND t.state<>t.next_state
+                """).param(revisionId).update();
         dispatch(
             planId,
             revisionId
         );
+    }
+
+    private boolean adoptTransfer(
+        UUID planId,
+        UUID revisionId,
+        String kind,
+        Evaluations.Target target
+    ) {
+        return jdbcClient.sql("""
+                UPDATE policy_step SET plan_id=? WHERE id=(
+                  SELECT s.id FROM policy_step s JOIN policy_plan old ON old.id=s.plan_id
+                  JOIN object_representation src ON src.id=s.source_representation_id
+                  WHERE old.revision_id=? AND old.state='SUPERSEDED' AND src.state='READY'
+                    AND s.target_region=? AND s.target_profile=? AND s.kind=? AND s.state IN ('RUNNING','READY')
+                  ORDER BY (s.state='RUNNING') DESC,s.id LIMIT 1 FOR UPDATE OF s)
+                """).params(
+                    planId,
+                    revisionId,
+                    target.region(),
+                    target.profile(),
+                    kind
+                ).update() == 1;
     }
 
     public void dispatch(
@@ -136,7 +178,7 @@ public class PolicySteps {
         jdbcClient
                 .sql(
                         """
-                        UPDATE policy_plan p SET state='DONE' WHERE id=? AND (
+                        UPDATE policy_plan p SET state='DONE' WHERE id=? AND state<>'SUPERSEDED' AND (
                           (remaining_deficit=0 AND NOT EXISTS (
                             SELECT 1 FROM policy_step s WHERE s.plan_id=p.id AND s.state<>'DONE'))
                           OR (EXISTS (SELECT 1 FROM cleanup_revision c WHERE c.revision_id=p.revision_id)

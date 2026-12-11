@@ -47,3 +47,6 @@ databaseChangeLog:
   - include:
       file: 026-evaluation-delivery.yaml
       relativeToChangelogFile: true
+  - include:
+      file: 030-plan-supersession.yaml
+      relativeToChangelogFile: true

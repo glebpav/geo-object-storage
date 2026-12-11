@@ -7,6 +7,7 @@ import io.geostore.region.application.boundary.PlacementCoordinator;
 import io.geostore.region.application.boundary.PlacementJournal;
 import io.geostore.region.application.boundary.PlacementResults;
 import io.geostore.region.domain.model.PlacementAttempt;
+import io.geostore.region.domain.model.PlacementFenced;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -146,11 +147,16 @@ public class ExecutePlacementStepUseCase {
             encodedSize,
             encodedChecksum
         );
-        placementCoordinator.complete(
-            attempt,
-            encodedSize,
-            encodedChecksum
-        );
+        try {
+            placementCoordinator.complete(
+                attempt,
+                encodedSize,
+                encodedChecksum
+            );
+        } catch (PlacementFenced rejected) {
+            placementResults.abandon(attempt);
+            return;
+        }
         placementResults.clear(attempt);
     }
 

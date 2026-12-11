@@ -102,7 +102,7 @@ public class JdbcPlacementConsole implements PlacementConsole {
                                 SELECT DISTINCT target->>'region' FROM (
                                     SELECT p.targets FROM policy_plan p JOIN evaluation_job j ON j.job_id=p.job_id
                                     WHERE p.revision_id=? AND j.class_id=? AND p.state<>'SUPERSEDED'
-                                    ORDER BY j.requested_at DESC,j.job_id DESC LIMIT 1
+                                    ORDER BY j.evaluation_order DESC LIMIT 1
                                 ) chosen CROSS JOIN LATERAL jsonb_array_elements(chosen.targets) AS target ORDER BY 1
                                 """)
                         .params(

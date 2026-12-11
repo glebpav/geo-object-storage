@@ -140,7 +140,7 @@ public class PostgresEvaluations implements Evaluations {
                         )
                         .query(String.class)
                         .optional();
-        if (input.isEmpty()) {
+        if (input.isEmpty() || newerPlanAccepted(jobId)) {
             finish(
                 jobId,
                 "STALE"
@@ -212,6 +212,16 @@ public class PostgresEvaluations implements Evaluations {
             jobId,
             result.remainingDeficit() > 0 ? "DEFICIT" : "ACCEPTED"
         );
+    }
+
+    private boolean newerPlanAccepted(UUID jobId) {
+        return jdbcClient.sql("""
+                SELECT EXISTS (
+                  SELECT FROM evaluation_job candidate JOIN evaluation_job newer
+                    ON newer.revision_id=candidate.revision_id AND newer.evaluation_order>candidate.evaluation_order
+                  JOIN policy_plan plan ON plan.job_id=newer.job_id
+                  WHERE candidate.job_id=?)
+                """).param(jobId).query(Boolean.class).single();
     }
 
     private void finish(

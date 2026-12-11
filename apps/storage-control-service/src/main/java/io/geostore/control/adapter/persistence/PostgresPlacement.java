@@ -63,6 +63,14 @@ public class PostgresPlacement implements Placement {
         Worker worker,
         UUID id
     ) {
+        // Plan acceptance can reassign a live step. Acquire the immutable object's lock
+        // first, then read the step and its current plan in a fresh statement.
+        jdbcClient.sql("""
+                SELECT h.bucket_id FROM policy_step s JOIN object_representation src ON src.id=s.source_representation_id
+                JOIN object_revision r ON r.id=src.revision_id
+                JOIN object_head h ON h.bucket_id=r.bucket_id AND h.object_key=r.object_key
+                WHERE s.id=? FOR UPDATE OF h
+                """).param(id).query(UUID.class).optional();
         var step =
                 jdbcClient
                         .sql(
@@ -77,7 +85,7 @@ public class PostgresPlacement implements Placement {
                                 FROM policy_step s JOIN policy_plan p ON p.id=s.plan_id JOIN evaluation_job j ON j.job_id=p.job_id
                                 JOIN object_representation src ON src.id=s.source_representation_id JOIN object_revision r ON r.id=p.revision_id
                                 JOIN object_head h ON h.bucket_id=r.bucket_id AND h.object_key=r.object_key
-                                WHERE s.id=? FOR UPDATE OF h,s,p
+                                WHERE s.id=? FOR UPDATE OF p
                                 """)
                         .param(id)
                         .query(Step.class)
@@ -90,6 +98,9 @@ public class PostgresPlacement implements Placement {
     }
 
     private boolean obsolete(Step step) {
+        if ("CANCELLED".equals(step.state())) {
+            return true;
+        }
         if (step.revisionId().equals(step.current()) && step.validClass()) {
             return false;
         }
@@ -97,9 +108,13 @@ public class PostgresPlacement implements Placement {
                 || !jdbcClient
                         .sql(
                                 """
-                                SELECT EXISTS(SELECT 1 FROM cleanup_revision WHERE revision_id=?)
+                                SELECT EXISTS(SELECT FROM cleanup_revision WHERE revision_id=?)
+                                    OR EXISTS(SELECT FROM object_representation WHERE id=? AND state IN ('RETIRING','SUPERSEDED'))
                                 """)
-                        .param(step.revisionId())
+                        .params(
+                            step.revisionId(),
+                            step.sourceId()
+                        )
                         .query(Boolean.class)
                         .single();
     }

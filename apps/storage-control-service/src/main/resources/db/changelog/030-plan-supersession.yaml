@@ -1,0 +1,55 @@
+databaseChangeLog:
+  - changeSet:
+      id: 030-plan-supersession
+      author: geo-object-storage
+      changes:
+        - sql:
+            sql: |
+              LOCK TABLE evaluation_job, policy_plan, policy_step, placement_attempt IN SHARE ROW EXCLUSIVE MODE;
+              CREATE SEQUENCE evaluation_order_seq;
+              ALTER TABLE evaluation_job ADD COLUMN evaluation_order bigint;
+              WITH historical AS (
+                SELECT job_id,row_number() OVER (ORDER BY requested_at,job_id) AS position FROM evaluation_job)
+              UPDATE evaluation_job j SET evaluation_order=h.position FROM historical h WHERE j.job_id=h.job_id;
+              SELECT setval('evaluation_order_seq',coalesce(max(evaluation_order),1),count(*)>0) FROM evaluation_job;
+              ALTER TABLE evaluation_job ALTER COLUMN evaluation_order SET DEFAULT nextval('evaluation_order_seq'),
+                ALTER COLUMN evaluation_order SET NOT NULL;
+              ALTER SEQUENCE evaluation_order_seq OWNED BY evaluation_job.evaluation_order;
+              CREATE UNIQUE INDEX evaluation_revision_order ON evaluation_job(revision_id,evaluation_order);
+              WITH ordered AS (
+                SELECT p.id,row_number() OVER (PARTITION BY p.revision_id ORDER BY j.evaluation_order DESC) AS position
+                FROM policy_plan p JOIN evaluation_job j ON j.job_id=p.job_id
+                JOIN object_head h ON h.current_revision_id=p.revision_id)
+              UPDATE policy_plan p SET state='SUPERSEDED' FROM ordered o
+              WHERE p.id=o.id AND o.position>1 AND p.state IN ('ACTIVE','RUNNING','DEFICIT');
+              CREATE VIEW superseded_step_transition AS
+                SELECT s.id,p.revision_id,s.state,CASE
+                  WHEN s.kind='RETIRE' AND r.state IN ('RETIRING','SUPERSEDED')
+                    THEN CASE WHEN s.state='WAITING' THEN 'READY' ELSE s.state END
+                  ELSE 'CANCELLED' END AS next_state
+                FROM policy_step s JOIN policy_plan p ON p.id=s.plan_id
+                JOIN object_representation r ON r.id=s.source_representation_id
+                WHERE p.state='SUPERSEDED' AND s.state NOT IN ('DONE','CANCELLED');
+              UPDATE policy_step s SET state=t.next_state FROM superseded_step_transition t
+              WHERE s.id=t.id AND t.state<>t.next_state;
+              WITH prior_plans AS (
+                SELECT p.revision_id,p.targets,
+                  row_number() OVER (PARTITION BY p.revision_id ORDER BY j.evaluation_order DESC) AS position,
+                  count(*) OVER (PARTITION BY p.revision_id) AS total
+                FROM policy_plan p JOIN evaluation_job j ON j.job_id=p.job_id),
+              repair AS (
+                INSERT INTO evaluation_job(job_id,revision_id,class_id,class_version,config_version,cause,state,requested_at)
+                SELECT gen_random_uuid(),p.revision_id,v.class_id,v.version,(SELECT max(version) FROM scheduler_config),
+                       'PLAN_RECONCILIATION','QUEUED',now()
+                FROM prior_plans p JOIN object_head h ON h.current_revision_id=p.revision_id
+                JOIN storage_class_version v ON v.class_id=h.storage_class_id AND v.is_current
+                WHERE p.position=1 AND p.total>1 AND EXISTS (
+                  SELECT FROM object_representation r WHERE r.revision_id=p.revision_id AND r.state='READY'
+                    AND NOT EXISTS (SELECT FROM jsonb_array_elements(p.targets) t
+                                    WHERE t->>'region'=r.region_id AND t->>'profile'=r.profile))
+                RETURNING job_id,revision_id,config_version,cause)
+              INSERT INTO outbox(id,destination,partition_key,payload,created_at)
+              SELECT gen_random_uuid(),'model.jobs',j.job_id::text,json_build_object(
+                    'jobId',j.job_id,'revisionId',j.revision_id,'configVersion',j.config_version,
+                    'bucketId',r.bucket_id,'key',r.object_key,'causes',ARRAY[j.cause])::text,now()
+              FROM repair j JOIN object_revision r ON r.id=j.revision_id;
