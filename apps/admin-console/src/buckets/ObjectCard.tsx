@@ -1,0 +1,73 @@
+import { useCallback, useState } from 'react'
+import { api } from '../api/control'
+import type { Placement, StorageClass } from '../api/control'
+import { route } from '../layout/Navigation'
+import { bytes, date, label, pending, Result, status, useResource } from '../layout/Resource'
+
+type Card = { bucket: string; name: string; objectKey: string; tab: string; prefix: string; cursor: string }
+const tabNames = { file: 'Файл', placement: 'Размещение', jobs: 'Расчёты и операции' }
+const activePlacement = (data: Placement) => data.jobs.some(job => pending(job.status))
+  || (data.replicas.length < data.minReplicas && !data.jobs.some(job => job.status === 'FAILED'))
+function FileTab({ bucket, objectKey }: Pick<Card, 'bucket' | 'objectKey'>) {
+  const load = useCallback((signal: AbortSignal) => api.metadata(bucket, objectKey, signal), [bucket, objectKey])
+  const metadata = useResource(load)
+  return <Result resource={metadata}>{file => <dl className="facts">
+    <dt>Редакция</dt><dd>{file.revisionId}</dd><dt>Исходный размер</dt><dd>{bytes(file.sourceSize)}</dd>
+    <dt>Тип</dt><dd>{file.contentType}</dd><dt>Опубликовано</dt><dd>{date(file.publishedAt)}</dd>
+    <dt>Контрольная сумма</dt><dd><code>{file.checksum}</code></dd>
+  </dl>}</Result>
+}
+function Assign({ data, classes, bucket, objectKey, saved }: {
+  data: Placement; classes: StorageClass[]; bucket: string; objectKey: string; saved: () => void
+}) {
+  const [selected, setSelected] = useState(data.classId)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  return <form className="toolbar" onSubmit={async event => {
+    event.preventDefault()
+    setBusy(true); setError('')
+    try { await api.assign(bucket, objectKey, data.revisionId, selected); saved() }
+    catch (e) { setError(e instanceof Error ? e.message : 'Не удалось назначить класс.') }
+    finally { setBusy(false) }
+  }}>
+    <label htmlFor="storage-class">Класс хранения</label><div className="actions">
+      <select id="storage-class" value={selected} onChange={e => setSelected(e.target.value)}>
+        {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+      </select>
+      <button disabled={busy || selected === data.classId} type="submit">{busy ? 'Сохранение…' : 'Назначить'}</button>
+    </div>{error && <p role="alert">{error}</p>}
+  </form>
+}
+function PolicyTab({ bucket, objectKey, jobs }: Pick<Card, 'bucket' | 'objectKey'> & { jobs: boolean }) {
+  const load = useCallback((signal: AbortSignal) => api.placement(bucket, objectKey, signal), [bucket, objectKey])
+  const placement = useResource(load, activePlacement)
+  const classes = useResource(api.classes)
+  return <Result resource={placement}>{data => <>
+    <p className="revision">Редакция <code>{data.revisionId}</code></p>
+    {jobs ? data.jobs.length ? <div className="rows">{data.jobs.map(job => <div className="row" key={job.jobId}>
+      <div><strong>{label(job.reason)}</strong><p>{status(job.status)} · Настройки v{job.configVersion}</p>
+        {job.demandSource && <small>Начальная оценка спроса · {label(job.demandSource)}</small>}</div>
+      {job.operationId && <a href={route('operations', { id: job.operationId })}>Операция →</a>}
+    </div>)}</div> : <p>Для этой редакции пока нет расчётов.</p> : <>
+      <Result resource={classes}>{all => data.canAssign ? <Assign key={data.classId} data={data}
+        classes={all.items} bucket={bucket} objectKey={objectKey} saved={placement.retry} />
+        : <p>Класс хранения · {all.items.find(c => c.id === data.classId)?.name ?? data.classId}</p>}</Result>
+      <h2 aria-live="polite">Готовые копии · {data.replicas.length} из {data.minReplicas}</h2>
+      <div className="rows">{data.replicas.map(replica =>
+        <div className="row" key={replica.regionId}><strong>Регион {replica.regionId}</strong>
+          <span>{replica.profile}</span></div>)}</div>
+      {data.targetRegions.length > 0 && <p>Целевые регионы: {data.targetRegions.join(', ')}</p>}
+    </>}
+  </>}</Result>
+}
+export function ObjectCard(props: Card) {
+  const { bucket, name, objectKey, prefix, cursor, tab } = props
+  const selected = Object.hasOwn(tabNames, tab) ? tab : 'file'
+  return <>
+    <a className="crumb" href={route('buckets', { bucket, name, prefix, cursor })}>{name || bucket}</a><h1>{objectKey}</h1>
+    <nav aria-label="Вкладки объекта" className="tabs">{Object.entries(tabNames).map(([id, label]) =>
+      <a key={id} aria-current={id === selected ? 'page' : undefined}
+        href={route('buckets', { bucket, name, key: objectKey, prefix, cursor, tab: id })}>{label}</a>)}</nav>
+    {selected === 'file' ? <FileTab {...props} /> : <PolicyTab {...props} jobs={selected === 'jobs'} />}
+  </>
+}

@@ -34,6 +34,10 @@ class SystemBootstrap implements ApplicationRunner {
         jdbcClient.sql("""
                 INSERT INTO system_grant VALUES (?,'CREATE_BUCKET') ON CONFLICT DO NOTHING
                 """).param(bootstrapAdmin).update();
+        for (String permission : java.util.List.of("MANAGE_POLICY", "MANAGE_ACCOUNTS", "MANAGE_REGIONS")) {
+            jdbcClient.sql("INSERT INTO system_grant VALUES (?,?) ON CONFLICT DO NOTHING")
+                    .params(bootstrapAdmin,permission).update();
+        }
         for (String entry : endpoints.split(",")) {
             String[] pair = entry.split("=", 2);
             URI uri = URI.create(pair[1]);

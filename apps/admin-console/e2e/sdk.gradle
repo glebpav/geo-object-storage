@@ -1,0 +1,7 @@
+gradle.projectsEvaluated {
+    def sdk = gradle.rootProject.project(':libraries:storage-client-sdk')
+    sdk.tasks.register('consoleSmokeClasspath') {
+        dependsOn sdk.tasks.named('classes')
+        doLast { println sdk.sourceSets.main.runtimeClasspath.asPath }
+    }
+}
