@@ -2,6 +2,7 @@ package io.geostore.region.adapter.control;
 
 import io.geostore.region.adapter.persistence.JdbcUploadJournal;
 import io.geostore.region.application.usecase.upload.PublishVerifiedUploadUseCase;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -14,8 +15,8 @@ public class RegistrationRecovery {
     private final PublishVerifiedUploadUseCase publishVerifiedUploadUseCase;
 
     public RegistrationRecovery(
-            JdbcUploadJournal jdbcUploadJournal,
-            PublishVerifiedUploadUseCase publishVerifiedUploadUseCase
+        JdbcUploadJournal jdbcUploadJournal,
+        PublishVerifiedUploadUseCase publishVerifiedUploadUseCase
     ) {
         this.jdbcUploadJournal = jdbcUploadJournal;
         this.publishVerifiedUploadUseCase = publishVerifiedUploadUseCase;
@@ -28,8 +29,11 @@ public class RegistrationRecovery {
                 publishVerifiedUploadUseCase.execute(upload);
             } catch (RuntimeException error) {
                 jdbcUploadJournal.defer(upload.representationId());
-                log.warn("Registration deferred for attempt {} ({})",
-                        upload.representationId(), error.getClass().getSimpleName());
+                log.warn(
+                    "Registration deferred for attempt {} ({})",
+                    upload.representationId(),
+                    error.getClass().getSimpleName()
+                );
             }
         }
     }

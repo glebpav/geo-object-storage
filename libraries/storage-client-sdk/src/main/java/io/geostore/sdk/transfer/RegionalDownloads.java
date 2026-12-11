@@ -61,27 +61,51 @@ public final class RegionalDownloads {
                         );
         UUID readId = UUID.randomUUID();
         String origin = order.getFirst();
-        var logicalRead = new HashMap<>(Map.of(
-            "X-Logical-Read-Id",
-            readId.toString(),
-            "X-Read-Origin",
-            origin
-        ));
-        var downloader = new ResumableDownloads(
-            transferHttp,
-            logicalRead, candidate -> {
-                String name=trustedRegions.entrySet().stream().filter(e->e.getValue().getAuthority().equalsIgnoreCase(candidate.objectUrl().getAuthority()))
-                        .map(Map.Entry::getKey).findFirst().orElseThrow();
-                return regionSelector.begin(RegionSelector.Direction.DOWNLOAD,name);
-            }
-        );
+        var logicalRead =
+                new HashMap<>(
+                        Map.of(
+                            "X-Logical-Read-Id",
+                            readId.toString(),
+                            "X-Read-Origin",
+                            origin
+                        ));
+        var downloader =
+                new ResumableDownloads(
+                    transferHttp,
+                    logicalRead,
+                    candidate -> {
+                            String name =
+                                    trustedRegions.entrySet().stream()
+                                            .filter(
+                                                    e ->
+                                                            e.getValue()
+                                                                    .getAuthority()
+                                                                    .equalsIgnoreCase(
+                                                                            candidate
+                                                                                    .objectUrl()
+                                                                                    .getAuthority()))
+                                            .map(Map.Entry::getKey)
+                                            .findFirst()
+                                            .orElseThrow();
+                            return regionSelector.begin(
+                                RegionSelector.Direction.DOWNLOAD,
+                                name
+                            );
+                        }
+                );
         ResumableDownloads.RouteResolver route =
                 failed -> {
                     IOException unavailable = null;
-                    boolean newRead=failed==null && readId.toString().equals(logicalRead.get("X-Logical-Read-Id"));
+                    boolean newRead =
+                            failed == null
+                                    && readId.toString()
+                                            .equals(logicalRead.get("X-Logical-Read-Id"));
                     for (String entry : order) {
                         try {
-                            if (newRead) logicalRead.put("X-Read-Origin",entry);
+                            if (newRead) logicalRead.put(
+                                "X-Read-Origin",
+                                entry
+                            );
                             URI lookup =
                                     trustedRegions
                                             .get(entry)

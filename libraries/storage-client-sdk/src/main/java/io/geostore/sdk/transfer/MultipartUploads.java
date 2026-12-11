@@ -29,19 +29,28 @@ import java.util.UUID;
 
 public final class MultipartUploads {
     private final TransferHttp transferHttp;
-    private final java.util.function.Function<URI,io.geostore.sdk.routing.RegionSelector.Transfer> measure;
+    private final java.util.function.Function<URI, io.geostore.sdk.routing.RegionSelector.Transfer>
+            measure;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public MultipartUploads(
         HttpClient httpClient,
         AccessTokenProvider accessTokenProvider
     ) {
-        this(httpClient,accessTokenProvider,region->null);
+        this(
+            httpClient,
+            accessTokenProvider,
+            region -> null
+        );
     }
 
-    public MultipartUploads(HttpClient httpClient,AccessTokenProvider accessTokenProvider,
-            java.util.function.Function<URI,io.geostore.sdk.routing.RegionSelector.Transfer> measure) {
-        this.measure=measure;
+    public MultipartUploads(
+        HttpClient httpClient,
+        AccessTokenProvider accessTokenProvider,
+        java.util.function.Function<URI, io.geostore.sdk.routing.RegionSelector.Transfer>
+                    measure
+    ) {
+        this.measure = measure;
         transferHttp = new TransferHttp(
             httpClient,
             accessTokenProvider
@@ -126,19 +135,19 @@ public final class MultipartUploads {
                                 }
                                 continue;
                             }
-                            try(var transfer=measure.apply(region)) {
-                            json(
-                                URI.create(session + "/parts/" + number),
-                                "PUT",
-                                bytes,
-                                Map.of(
-                                    "Content-Type",
-                                    "application/octet-stream",
-                                    "X-Part-SHA256",
-                                    digest
-                                )
-                            );
-                                if(transfer!=null) transfer.succeeded(bytes.length);
+                            try (var transfer = measure.apply(region)) {
+                                json(
+                                    URI.create(session + "/parts/" + number),
+                                    "PUT",
+                                    bytes,
+                                    Map.of(
+                                        "Content-Type",
+                                        "application/octet-stream",
+                                        "X-Part-SHA256",
+                                        digest
+                                    )
+                                );
+                                if (transfer != null) transfer.succeeded(bytes.length);
                             }
                         }
                         JsonNode result =
@@ -161,8 +170,15 @@ public final class MultipartUploads {
                         last = e;
                         // Even a connection failure can occur after the center commits.
                         Optional<JsonNode> known;
-                        try { known=operationLookup.find(request.operationId()); }
-                        catch(IOException lostStatus) { lostStatus.addSuppressed(e); throw new UnknownResult(request.operationId(),lostStatus); }
+                        try {
+                            known = operationLookup.find(request.operationId());
+                        } catch (IOException lostStatus) {
+                            lostStatus.addSuppressed(e);
+                            throw new UnknownResult(
+                                request.operationId(),
+                                lostStatus
+                            );
+                        }
                         if (known.isPresent()) {
                             return known.get();
                         }
@@ -170,16 +186,29 @@ public final class MultipartUploads {
                 }
             }
         }
-        throw new UnknownResult(request.operationId(),last);
+        throw new UnknownResult(
+            request.operationId(),
+            last
+        );
     }
 
     public static final class UnknownResult extends IOException {
         private final UUID operationId;
-        UnknownResult(UUID operationId,IOException cause) {
-            super("Uncertain multipart result for operation "+operationId,cause);
-            this.operationId=operationId;
+
+        UnknownResult(
+            UUID operationId,
+            IOException cause
+        ) {
+            super(
+                "Uncertain multipart result for operation " + operationId,
+                cause
+            );
+            this.operationId = operationId;
         }
-        public UUID operationId() { return operationId; }
+
+        public UUID operationId() {
+            return operationId;
+        }
     }
 
     public void abort(

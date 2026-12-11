@@ -37,7 +37,9 @@ import java.util.zip.GZIPInputStream;
 
 public final class ResumableDownloads {
     private final TransferHttp transferHttp;
-    private final java.util.function.Function<Candidate,io.geostore.sdk.routing.RegionSelector.Transfer> measure;
+    private final java.util.function.Function<
+                    Candidate, io.geostore.sdk.routing.RegionSelector.Transfer>
+            measure;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final Map<String, String> readHeaders;
 
@@ -50,15 +52,18 @@ public final class ResumableDownloads {
                 httpClient,
                 accessTokenProvider
             ),
-            Map.of(), candidate->null
+            Map.of(),
+            candidate -> null
         );
     }
 
     ResumableDownloads(
         TransferHttp transferHttp,
-        Map<String, String> readHeaders,java.util.function.Function<Candidate,io.geostore.sdk.routing.RegionSelector.Transfer> measure
+        Map<String, String> readHeaders,
+        java.util.function.Function<Candidate, io.geostore.sdk.routing.RegionSelector.Transfer>
+                    measure
     ) {
-        this.measure=measure;
+        this.measure = measure;
         this.transferHttp = transferHttp;
         this.readHeaders = readHeaders;
     }
@@ -180,10 +185,16 @@ public final class ResumableDownloads {
             state = null;
         }
         if (state != null && state.readId != null && !readHeaders.isEmpty()) {
-            readHeaders.put("X-Logical-Read-Id",state.readId.toString());
-            readHeaders.put("X-Read-Origin",state.originRegion);
+            readHeaders.put(
+                "X-Logical-Read-Id",
+                state.readId.toString()
+            );
+            readHeaders.put(
+                "X-Read-Origin",
+                state.originRegion
+            );
         }
-        Candidate candidate=routeResolver.resolve(null);
+        Candidate candidate = routeResolver.resolve(null);
         long offset = resumeOffset(
             work,
             state,
@@ -346,118 +357,131 @@ public final class ResumableDownloads {
                 "bytes=" + offset + "-" + end
             );
         }
-        try(var measurement=measure.apply(candidate)) {
-        var reply = transferHttp.send(
-            candidate.objectUrl,
-            "GET",
-            BodyPublishers.noBody(),
-            headers
-        );
-        try (var raw = reply.body(); var body=new java.io.FilterInputStream(raw) {
-                @Override public int read(byte[] bytes,int off,int len) throws IOException {
-                    int result=super.read(bytes,off,len);
-                    if(result>0 && measurement!=null) measurement.firstByte();
-                    return result;
+        try (var measurement = measure.apply(candidate)) {
+            var reply =
+                    transferHttp.send(
+                        candidate.objectUrl,
+                        "GET",
+                        BodyPublishers.noBody(),
+                        headers
+                    );
+            try (var raw = reply.body();
+                    var body =
+                            new java.io.FilterInputStream(raw) {
+                                @Override
+                                public int read(
+                                    byte[] bytes,
+                                    int off,
+                                    int len
+                                ) throws IOException {
+                                    int result = super.read(
+                                        bytes,
+                                        off,
+                                        len
+                                    );
+                                    if (result > 0 && measurement != null) measurement.firstByte();
+                                    return result;
+                                }
+                            }) {
+                boolean full = reply.statusCode() == 200;
+                if (!full && reply.statusCode() != 206) {
+                    throw new TransferHttp.StatusException(reply.statusCode());
                 }
-            }) {
-            boolean full = reply.statusCode() == 200;
-            if (!full && reply.statusCode() != 206) {
-                throw new TransferHttp.StatusException(reply.statusCode());
-            }
-            HttpHeaders response = reply.headers();
-            requireHeader(
-                response,
-                "X-Storage-Response",
-                "data"
-            );
-            requireHeader(
-                response,
-                "X-Revision-Id",
-                candidate.revisionId.toString()
-            );
-            requireHeader(
-                response,
-                "X-Representation-Id",
-                candidate.representationId.toString()
-            );
-            requireHeader(
-                response,
-                "X-Profile",
-                candidate.profile
-            );
-            requireHeader(
-                response,
-                "X-Source-Size",
-                Long.toString(candidate.sourceBytes)
-            );
-            requireHeader(
-                response,
-                "X-Checksum",
-                candidate.sourceChecksum
-            );
-            requireHeader(
-                response,
-                "X-Encoded-Checksum",
-                candidate.encodedChecksum
-            );
-            requireHeader(
-                response,
-                "X-Encoded-Length",
-                Long.toString(candidate.encodedBytes)
-            );
-            if (!response.firstValue("Content-Encoding")
-                    .orElse("identity")
-                    .equalsIgnoreCase("identity")) {
-                throw new IOException("Unsupported HTTP content transformation");
-            }
-            if (!full) {
+                HttpHeaders response = reply.headers();
                 requireHeader(
                     response,
-                    "Content-Range",
-                    "bytes " + offset + "-" + end + "/" + candidate.encodedBytes
+                    "X-Storage-Response",
+                    "data"
                 );
-            }
-            Path encoded = work.resolve("encoded");
-            // A full response may fail halfway. Preserve previous verified ranges in that case.
-            Path outputPath = full ? work.resolve("complete") : encoded;
-            try (var output =
-                    FileChannel.open(
+                requireHeader(
+                    response,
+                    "X-Revision-Id",
+                    candidate.revisionId.toString()
+                );
+                requireHeader(
+                    response,
+                    "X-Representation-Id",
+                    candidate.representationId.toString()
+                );
+                requireHeader(
+                    response,
+                    "X-Profile",
+                    candidate.profile
+                );
+                requireHeader(
+                    response,
+                    "X-Source-Size",
+                    Long.toString(candidate.sourceBytes)
+                );
+                requireHeader(
+                    response,
+                    "X-Checksum",
+                    candidate.sourceChecksum
+                );
+                requireHeader(
+                    response,
+                    "X-Encoded-Checksum",
+                    candidate.encodedChecksum
+                );
+                requireHeader(
+                    response,
+                    "X-Encoded-Length",
+                    Long.toString(candidate.encodedBytes)
+                );
+                if (!response.firstValue("Content-Encoding")
+                        .orElse("identity")
+                        .equalsIgnoreCase("identity")) {
+                    throw new IOException("Unsupported HTTP content transformation");
+                }
+                if (!full) {
+                    requireHeader(
+                        response,
+                        "Content-Range",
+                        "bytes " + offset + "-" + end + "/" + candidate.encodedBytes
+                    );
+                }
+                Path encoded = work.resolve("encoded");
+                // A full response may fail halfway. Preserve previous verified ranges in that case.
+                Path outputPath = full ? work.resolve("complete") : encoded;
+                try (var output =
+                        FileChannel.open(
+                            outputPath,
+                            CREATE,
+                            WRITE,
+                            LinkOption.NOFOLLOW_LINKS
+                        )) {
+                    long start = full ? 0 : offset;
+                    long count = full ? candidate.encodedBytes : requested;
+                    output.truncate(start).position(start);
+                    copyExactly(
+                        body,
+                        output,
+                        count
+                    );
+                    output.force(true);
+                }
+                if (full) {
+                    Files.move(
                         outputPath,
-                        CREATE,
-                        WRITE,
-                        LinkOption.NOFOLLOW_LINKS
-                    )) {
-                long start = full ? 0 : offset;
-                long count = full ? candidate.encodedBytes : requested;
-                output.truncate(start).position(start);
-                copyExactly(
-                    body,
-                    output,
-                    count
+                        encoded,
+                        ATOMIC_MOVE,
+                        REPLACE_EXISTING
+                    );
+                }
+                long next = full ? candidate.encodedBytes : end + 1;
+                save(
+                    work,
+                    new State(
+                        identity,
+                        candidate,
+                        next
+                    )
                 );
-                output.force(true);
+                if (measurement != null)
+                    measurement.succeeded(full ? candidate.encodedBytes : requested);
+                return next;
             }
-            if (full) {
-                Files.move(
-                    outputPath,
-                    encoded,
-                    ATOMIC_MOVE,
-                    REPLACE_EXISTING
-                );
-            }
-            long next = full ? candidate.encodedBytes : end + 1;
-            save(
-                work,
-                new State(
-                    identity,
-                    candidate,
-                    next
-                )
-            );
-            if(measurement!=null) measurement.succeeded(full ? candidate.encodedBytes : requested);
-            return next;
         }
-    }
     }
 
     private static void requireHeader(
@@ -577,10 +601,16 @@ public final class ResumableDownloads {
                     WRITE,
                     LinkOption.NOFOLLOW_LINKS
                 )) {
-            tools.jackson.databind.node.ObjectNode durable=objectMapper.valueToTree(state);
+            tools.jackson.databind.node.ObjectNode durable = objectMapper.valueToTree(state);
             if (readHeaders.containsKey("X-Logical-Read-Id")) {
-                durable.put("readId", readHeaders.get("X-Logical-Read-Id"));
-                durable.put("originRegion", readHeaders.get("X-Read-Origin"));
+                durable.put(
+                    "readId",
+                    readHeaders.get("X-Logical-Read-Id")
+                );
+                durable.put(
+                    "originRegion",
+                    readHeaders.get("X-Read-Origin")
+                );
             }
             var bytes = ByteBuffer.wrap(objectMapper.writeValueAsBytes(durable));
             while (bytes.hasRemaining()) {
@@ -605,7 +635,9 @@ public final class ResumableDownloads {
             String profile,
             long encodedBytes,
             String encodedChecksum,
-            long offset, UUID readId, String originRegion) {
+            long offset,
+            UUID readId,
+            String originRegion) {
         State(
             String objectIdentity,
             Candidate candidate,
@@ -620,7 +652,9 @@ public final class ResumableDownloads {
                 candidate.profile,
                 candidate.encodedBytes,
                 candidate.encodedChecksum,
-                offset, null, null
+                offset,
+                null,
+                null
             );
         }
     }

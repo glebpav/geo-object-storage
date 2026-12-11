@@ -22,29 +22,41 @@ public final class PkceLogin {
     private boolean completed;
 
     PkceLogin(
-            URI issuer,
-            String clientId,
-            URI redirectUri,
-            OAuthSession session
+        URI issuer,
+        String clientId,
+        URI redirectUri,
+        OAuthSession session
     ) {
-        boolean loopback = ("127.0.0.1".equals(redirectUri.getHost()) || "[::1]".equals(redirectUri.getHost()))
-                && "http".equals(redirectUri.getScheme());
-        if ((!loopback && !"https".equals(redirectUri.getScheme())) || redirectUri.getHost() == null
-                || redirectUri.getRawQuery() != null || redirectUri.getRawFragment() != null
+        boolean loopback =
+                ("127.0.0.1".equals(redirectUri.getHost()) || "[::1]".equals(redirectUri.getHost()))
+                        && "http".equals(redirectUri.getScheme());
+        if ((!loopback && !"https".equals(redirectUri.getScheme()))
+                || redirectUri.getHost() == null
+                || redirectUri.getRawQuery() != null
+                || redirectUri.getRawFragment() != null
                 || redirectUri.getRawUserInfo() != null) {
             throw new IllegalArgumentException("Invalid registered redirect URI");
         }
         this.session = session;
         this.redirectUri = redirectUri;
-        String query = OAuthSession.form(Map.of(
-                "response_type", "code",
-                "client_id", clientId,
-                "redirect_uri", redirectUri.toString(),
-                "audience", "geo-storage",
-                "code_challenge_method", "S256",
-                "code_challenge", challenge(),
-                "state", state
-        ));
+        String query =
+                OAuthSession.form(
+                        Map.of(
+                            "response_type",
+                            "code",
+                            "client_id",
+                            clientId,
+                            "redirect_uri",
+                            redirectUri.toString(),
+                            "audience",
+                            "geo-storage",
+                            "code_challenge_method",
+                            "S256",
+                            "code_challenge",
+                            challenge(),
+                            "state",
+                            state
+                        ));
         authorizationUri = URI.create(issuer.resolve("/oauth2/authorize") + "?" + query);
     }
 
@@ -53,17 +65,33 @@ public final class PkceLogin {
     }
 
     public synchronized void complete(URI callback) throws IOException, InterruptedException {
-        if (completed || !redirectUri.toString().equals(callback.toString().split("\\?", 2)[0])
-                || callback.getRawQuery() == null || callback.getRawFragment() != null) {
+        if (completed
+                || !redirectUri.toString().equals(callback.toString().split(
+                    "\\?",
+                    2
+                )[0])
+                || callback.getRawQuery() == null
+                || callback.getRawFragment() != null) {
             throw new IOException("Unexpected login callback");
         }
-        var params = new HashMap<String,String>();
+        var params = new HashMap<String, String>();
         for (String field : callback.getRawQuery().split("&")) {
-            String[] pair = field.split("=", 2);
-            if (pair.length != 2 || params.putIfAbsent(
-                    URLDecoder.decode(pair[0], StandardCharsets.UTF_8),
-                    URLDecoder.decode(pair[1], StandardCharsets.UTF_8)
-            ) != null) {
+            String[] pair = field.split(
+                "=",
+                2
+            );
+            if (pair.length != 2
+                    || params.putIfAbsent(
+                        URLDecoder.decode(
+                            pair[0],
+                            StandardCharsets.UTF_8
+                        ),
+                        URLDecoder.decode(
+                            pair[1],
+                            StandardCharsets.UTF_8
+                        )
+                    )
+                            != null) {
                 throw new IOException("Malformed login callback");
             }
         }
@@ -71,12 +99,17 @@ public final class PkceLogin {
             throw new IOException("Login did not return an authorized code");
         }
         completed = true;
-        session.exchange(Map.of(
-                "grant_type", "authorization_code",
-                "code", params.get("code"),
-                "redirect_uri", redirectUri.toString(),
-                "code_verifier", verifier
-        ));
+        session.exchange(
+                Map.of(
+                    "grant_type",
+                    "authorization_code",
+                    "code",
+                    params.get("code"),
+                    "redirect_uri",
+                    redirectUri.toString(),
+                    "code_verifier",
+                    verifier
+                ));
     }
 
     boolean matchesState(URI callback) {
@@ -89,7 +122,9 @@ public final class PkceLogin {
 
     private String challenge() {
         try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII));
+            byte[] digest =
+                    MessageDigest.getInstance("SHA-256")
+                            .digest(verifier.getBytes(StandardCharsets.US_ASCII));
             return Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
         } catch (NoSuchAlgorithmException unavailable) {
             throw new IllegalStateException(unavailable);

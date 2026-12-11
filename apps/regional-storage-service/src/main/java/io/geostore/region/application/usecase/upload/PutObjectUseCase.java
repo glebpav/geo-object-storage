@@ -6,6 +6,9 @@ import io.geostore.region.application.boundary.UploadJournal;
 import io.geostore.region.domain.model.Upload;
 import io.geostore.region.domain.model.VerifiedUpload;
 import io.geostore.region.domain.model.WriteResult;
+
+import org.springframework.stereotype.Service;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -14,7 +17,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.UUID;
-import org.springframework.stereotype.Service;
 
 @Service
 public class PutObjectUseCase {
@@ -24,10 +26,10 @@ public class PutObjectUseCase {
     private final PublishVerifiedUploadUseCase publishVerifiedUploadUseCase;
 
     public PutObjectUseCase(
-            AccessRules accessRules,
-            UploadJournal uploadJournal,
-            ObjectStore objectStore,
-            PublishVerifiedUploadUseCase publishVerifiedUploadUseCase
+        AccessRules accessRules,
+        UploadJournal uploadJournal,
+        ObjectStore objectStore,
+        PublishVerifiedUploadUseCase publishVerifiedUploadUseCase
     ) {
         this.accessRules = accessRules;
         this.uploadJournal = uploadJournal;
@@ -36,31 +38,61 @@ public class PutObjectUseCase {
     }
 
     public WriteResult execute(
-            Upload upload,
-            InputStream body,
-            long declaredLength
-    ) throws IOException {
-        accessRules.require(upload.bucketId(), upload.ownerId(), AccessRules.Action.WRITE);
+        Upload upload,
+        InputStream body,
+        long declaredLength
+    )
+            throws IOException {
+        accessRules.require(
+            upload.bucketId(),
+            upload.ownerId(),
+            AccessRules.Action.WRITE
+        );
         UUID id = UUID.randomUUID();
         String physicalKey = "representations/" + id;
-        uploadJournal.begin(id, physicalKey, upload);
-        var temporary = Files.createTempFile("geo-incoming-", ".part");
+        uploadJournal.begin(
+            id,
+            physicalKey,
+            upload
+        );
+        var temporary = Files.createTempFile(
+            "geo-incoming-",
+            ".part"
+        );
         VerifiedUpload verifiedUpload;
         try {
             MessageDigest digest = sha256();
             long size;
-            try (var input = new DigestInputStream(body, digest); var file = Files.newOutputStream(temporary)) {
+            try (var input = new DigestInputStream(
+                body,
+                digest
+            );
+                    var file = Files.newOutputStream(temporary)) {
                 size = input.transferTo(file);
             }
             if (declaredLength >= 0 && size != declaredLength) {
                 throw new IOException("Received body length differs from Content-Length");
             }
             String checksum = HexFormat.of().formatHex(digest.digest());
-            objectStore.putVerified(physicalKey, temporary, size, checksum);
-            verifiedUpload = new VerifiedUpload(upload, id, physicalKey, size, checksum);
+            objectStore.putVerified(
+                physicalKey,
+                temporary,
+                size,
+                checksum
+            );
+            verifiedUpload = new VerifiedUpload(
+                upload,
+                id,
+                physicalKey,
+                size,
+                checksum
+            );
         } catch (IOException | RuntimeException failure) {
             objectStore.remove(physicalKey);
-            uploadJournal.finish(id, false);
+            uploadJournal.finish(
+                id,
+                false
+            );
             throw failure;
         } finally {
             Files.deleteIfExists(temporary);

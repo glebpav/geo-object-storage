@@ -1,5 +1,7 @@
 package io.geostore.sdk.auth;
 
+import tools.jackson.databind.ObjectMapper;
+
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -14,7 +16,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
-import tools.jackson.databind.ObjectMapper;
 
 public final class OAuthSession implements AccessTokenProvider {
     public static final class LoginRequiredException extends IOException {
@@ -33,16 +34,20 @@ public final class OAuthSession implements AccessTokenProvider {
     private Instant expiresAt = Instant.EPOCH;
 
     private OAuthSession(
-            HttpClient httpClient,
-            URI issuer,
-            String clientId,
-            String secret,
-            RefreshTokenStore refreshTokenStore
+        HttpClient httpClient,
+        URI issuer,
+        String clientId,
+        String secret,
+        RefreshTokenStore refreshTokenStore
     ) {
-        if (!"https".equalsIgnoreCase(issuer.getScheme()) || issuer.getHost() == null
-                || issuer.getUserInfo() != null || issuer.getQuery() != null || issuer.getFragment() != null
+        if (!"https".equalsIgnoreCase(issuer.getScheme())
+                || issuer.getHost() == null
+                || issuer.getUserInfo() != null
+                || issuer.getQuery() != null
+                || issuer.getFragment() != null
                 || httpClient.followRedirects() != HttpClient.Redirect.NEVER) {
-            throw new IllegalArgumentException("Identity requires a trusted HTTPS origin and redirects disabled");
+            throw new IllegalArgumentException(
+                    "Identity requires a trusted HTTPS origin and redirects disabled");
         }
         this.httpClient = httpClient;
         this.issuer = issuer;
@@ -52,32 +57,32 @@ public final class OAuthSession implements AccessTokenProvider {
     }
 
     public static OAuthSession service(
-            HttpClient httpClient,
-            URI issuer,
-            String clientId,
-            String clientSecret
+        HttpClient httpClient,
+        URI issuer,
+        String clientId,
+        String clientSecret
     ) {
         return new OAuthSession(
-                httpClient,
-                issuer,
-                clientId,
-                Objects.requireNonNull(clientSecret),
-                null
+            httpClient,
+            issuer,
+            clientId,
+            Objects.requireNonNull(clientSecret),
+            null
         );
     }
 
     public static OAuthSession user(
-            HttpClient httpClient,
-            URI issuer,
-            String clientId,
-            RefreshTokenStore refreshTokenStore
+        HttpClient httpClient,
+        URI issuer,
+        String clientId,
+        RefreshTokenStore refreshTokenStore
     ) {
         return new OAuthSession(
-                httpClient,
-                issuer,
-                clientId,
-                null,
-                Objects.requireNonNull(refreshTokenStore)
+            httpClient,
+            issuer,
+            clientId,
+            null,
+            Objects.requireNonNull(refreshTokenStore)
         );
     }
 
@@ -86,10 +91,10 @@ public final class OAuthSession implements AccessTokenProvider {
             throw new IllegalStateException("A service account uses client credentials");
         }
         return new PkceLogin(
-                issuer,
-                clientId,
-                redirectUri,
-                this
+            issuer,
+            clientId,
+            redirectUri,
+            this
         );
     }
 
@@ -99,41 +104,73 @@ public final class OAuthSession implements AccessTokenProvider {
             return cachedToken;
         }
         if (secret != null) {
-            return exchange(Map.of("grant_type", "client_credentials", "audience", "geo-storage"));
+            return exchange(Map.of(
+                "grant_type",
+                "client_credentials",
+                "audience",
+                "geo-storage"
+            ));
         }
         var refresh = refreshTokenStore.load().orElseThrow(LoginRequiredException::new);
-        return exchange(Map.of("grant_type", "refresh_token", "refresh_token", refresh));
+        return exchange(Map.of(
+            "grant_type",
+            "refresh_token",
+            "refresh_token",
+            refresh
+        ));
     }
 
-    synchronized String exchange(Map<String,String> input) throws IOException, InterruptedException {
+    synchronized String exchange(Map<String, String> input)
+            throws IOException, InterruptedException {
         var form = new LinkedHashMap<>(input);
-        var request = HttpRequest.newBuilder(issuer.resolve("/oauth2/token"))
-                .timeout(Duration.ofSeconds(20))
-                .header("Content-Type", "application/x-www-form-urlencoded");
+        var request =
+                HttpRequest.newBuilder(issuer.resolve("/oauth2/token"))
+                        .timeout(Duration.ofSeconds(20))
+                        .header(
+                            "Content-Type",
+                            "application/x-www-form-urlencoded"
+                        );
         if (secret == null) {
-            form.put("client_id", clientId);
+            form.put(
+                "client_id",
+                clientId
+            );
         } else {
             String basic = encode(clientId) + ":" + encode(secret);
-            request.header("Authorization", "Basic " + Base64.getEncoder()
-                    .encodeToString(basic.getBytes(StandardCharsets.UTF_8)));
+            request.header(
+                "Authorization",
+                "Basic "
+                            + Base64.getEncoder()
+                                    .encodeToString(basic.getBytes(StandardCharsets.UTF_8))
+            );
         }
-        var response = httpClient.send(
-                request.POST(HttpRequest.BodyPublishers.ofString(form(form))).build(),
-                HttpResponse.BodyHandlers.ofString()
-        );
+        var response =
+                httpClient.send(
+                    request.POST(HttpRequest.BodyPublishers.ofString(form(form))).build(),
+                    HttpResponse.BodyHandlers.ofString()
+                );
         if (response.statusCode() != 200) {
-            if (secret == null && "refresh_token".equals(form.get("grant_type"))
+            if (secret == null
+                    && "refresh_token".equals(form.get("grant_type"))
                     && response.statusCode() == 400
-                    && "invalid_grant".equals(objectMapper.readTree(response.body()).path("error").asString())) {
+                    && "invalid_grant"
+                            .equals(
+                                    objectMapper
+                                            .readTree(response.body())
+                                            .path("error")
+                                            .asString())) {
                 refreshTokenStore.clear();
                 throw new LoginRequiredException();
             }
-            throw new IOException("Identity token exchange failed with HTTP " + response.statusCode());
+            throw new IOException(
+                    "Identity token exchange failed with HTTP " + response.statusCode());
         }
         var json = objectMapper.readTree(response.body());
         String accessToken = json.path("access_token").asString("");
         long lifetime = json.path("expires_in").asLong(0);
-        if (accessToken.isEmpty() || lifetime <= 0 || !"Bearer".equalsIgnoreCase(json.path("token_type").asString())) {
+        if (accessToken.isEmpty()
+                || lifetime <= 0
+                || !"Bearer".equalsIgnoreCase(json.path("token_type").asString())) {
             throw new IOException("Incomplete token response");
         }
         if (refreshTokenStore != null) {
@@ -150,18 +187,24 @@ public final class OAuthSession implements AccessTokenProvider {
 
     @Override
     public synchronized void invalidate(String rejectedToken) {
-        if (Objects.equals(cachedToken, rejectedToken)) {
+        if (Objects.equals(
+            cachedToken,
+            rejectedToken
+        )) {
             cachedToken = null;
         }
     }
 
-    static String form(Map<String,String> fields) {
+    static String form(Map<String, String> fields) {
         return fields.entrySet().stream()
                 .map(entry -> encode(entry.getKey()) + "=" + encode(entry.getValue()))
                 .collect(Collectors.joining("&"));
     }
 
     private static String encode(String value) {
-        return URLEncoder.encode(value, StandardCharsets.UTF_8);
+        return URLEncoder.encode(
+            value,
+            StandardCharsets.UTF_8
+        );
     }
 }

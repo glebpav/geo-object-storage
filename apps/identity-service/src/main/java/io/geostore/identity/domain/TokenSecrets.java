@@ -38,7 +38,8 @@ public final class TokenSecrets {
         String verifier,
         String challenge
     ) {
-        if (verifier == null || !VERIFIER.matcher(verifier).matches()) throw OAuthFailure.invalidGrant();
+        if (verifier == null || !VERIFIER.matcher(verifier).matches())
+            throw OAuthFailure.invalidGrant();
         if (!MessageDigest.isEqual(
             digest(verifier).getBytes(StandardCharsets.US_ASCII),
             challenge.getBytes(StandardCharsets.US_ASCII)

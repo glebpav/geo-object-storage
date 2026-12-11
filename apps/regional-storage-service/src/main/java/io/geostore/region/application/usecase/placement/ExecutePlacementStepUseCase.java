@@ -7,6 +7,10 @@ import io.geostore.region.application.boundary.PlacementCoordinator;
 import io.geostore.region.application.boundary.PlacementJournal;
 import io.geostore.region.application.boundary.PlacementResults;
 import io.geostore.region.domain.model.PlacementAttempt;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -16,14 +20,12 @@ import java.security.DigestInputStream;
 import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 import java.util.HexFormat;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
 
 @Service
 public class ExecutePlacementStepUseCase {
@@ -36,13 +38,13 @@ public class ExecutePlacementStepUseCase {
     private final String regionId;
 
     public ExecutePlacementStepUseCase(
-            PlacementCoordinator placementCoordinator,
-            PlacementJournal placementJournal,
-            PeerObjectSource peerObjectSource,
-            ObjectStore objectStore,
-            ClosedSourceReads closedSourceReads,
-            PlacementResults placementResults,
-            @Value("${REGION_ID}") String regionId
+        PlacementCoordinator placementCoordinator,
+        PlacementJournal placementJournal,
+        PeerObjectSource peerObjectSource,
+        ObjectStore objectStore,
+        ClosedSourceReads closedSourceReads,
+        PlacementResults placementResults,
+        @Value("${REGION_ID}") String regionId
     ) {
         this.placementCoordinator = placementCoordinator;
         this.placementJournal = placementJournal;
@@ -67,18 +69,34 @@ public class ExecutePlacementStepUseCase {
             }
             objectStore.remove(attempt.physicalKey());
             placementJournal.removed(attempt);
-            placementCoordinator.complete(attempt, 0L, "");
+            placementCoordinator.complete(
+                attempt,
+                0L,
+                ""
+            );
             return;
         }
         if (!"COPY".equals(attempt.kind()) && !"RECOMPRESS".equals(attempt.kind())) {
             throw new IllegalArgumentException("Unsupported placement operation");
         }
-        Path encoded = Files.createTempFile("geo-placement-", ".part");
-        try (var heartbeat = Executors.newSingleThreadScheduledExecutor(Thread.ofVirtual().factory())) {
-            var renewal = heartbeat.scheduleWithFixedDelay(
-                    () -> placementCoordinator.renew(attempt), 5, 5, TimeUnit.SECONDS);
+        Path encoded = Files.createTempFile(
+            "geo-placement-",
+            ".part"
+        );
+        try (var heartbeat =
+                Executors.newSingleThreadScheduledExecutor(Thread.ofVirtual().factory())) {
+            var renewal =
+                    heartbeat.scheduleWithFixedDelay(
+                        () -> placementCoordinator.renew(attempt),
+                        5,
+                        5,
+                        TimeUnit.SECONDS
+                    );
             try {
-                transfer(attempt, encoded);
+                transfer(
+                    attempt,
+                    encoded
+                );
             } finally {
                 renewal.cancel(true);
                 heartbeat.shutdownNow();
@@ -89,12 +107,15 @@ public class ExecutePlacementStepUseCase {
     }
 
     private void transfer(
-            PlacementAttempt attempt,
-            Path encoded
+        PlacementAttempt attempt,
+        Path encoded
     ) throws IOException {
         String encodedChecksum;
         try {
-            encodedChecksum = copy(attempt, encoded);
+            encodedChecksum = copy(
+                attempt,
+                encoded
+            );
         } finally {
             closedSourceReads.record(attempt);
             placementCoordinator.releaseSource(attempt);
@@ -104,30 +125,63 @@ public class ExecutePlacementStepUseCase {
         placementCoordinator.renew(attempt);
         placementResults.writing(attempt);
         try {
-            objectStore.putVerified(attempt.physicalKey(), encoded, encodedSize, encodedChecksum);
+            objectStore.putVerified(
+                attempt.physicalKey(),
+                encoded,
+                encodedSize,
+                encodedChecksum
+            );
         } catch (RuntimeException error) {
             placementResults.abandon(attempt);
             throw error;
         }
-        placementResults.verified(new PlacementResults.Candidate(attempt, encodedSize, encodedChecksum));
-        placementJournal.verified(attempt, encodedSize, encodedChecksum);
-        placementCoordinator.complete(attempt, encodedSize, encodedChecksum);
+        placementResults.verified(
+                new PlacementResults.Candidate(
+                    attempt,
+                    encodedSize,
+                    encodedChecksum
+                ));
+        placementJournal.verified(
+            attempt,
+            encodedSize,
+            encodedChecksum
+        );
+        placementCoordinator.complete(
+            attempt,
+            encodedSize,
+            encodedChecksum
+        );
         placementResults.clear(attempt);
     }
 
     private String copy(
-            PlacementAttempt attempt,
-            Path destination
+        PlacementAttempt attempt,
+        Path destination
     ) throws IOException {
         MessageDigest sourceDigest = digest();
         MessageDigest encodedDigest = digest();
         long count = 0;
-        try (var raw = peerObjectSource.open(attempt.sourceRegion(), attempt.sourcePhysicalKey());
-             var decoded = decode(raw, attempt.sourceProfile());
-             var input = new DigestInputStream(decoded, sourceDigest);
-             var file = Files.newOutputStream(destination);
-             var hashingFile = new DigestOutputStream(file, encodedDigest);
-             var output = encode(hashingFile, attempt.targetProfile())) {
+        try (var raw = peerObjectSource.open(
+            attempt.sourceRegion(),
+            attempt.sourcePhysicalKey()
+        );
+                var decoded = decode(
+                    raw,
+                    attempt.sourceProfile()
+                );
+                var input = new DigestInputStream(
+                    decoded,
+                    sourceDigest
+                );
+                var file = Files.newOutputStream(destination);
+                var hashingFile = new DigestOutputStream(
+                    file,
+                    encodedDigest
+                );
+                var output = encode(
+                    hashingFile,
+                    attempt.targetProfile()
+                )) {
             byte[] buffer = new byte[64 * 1024];
             int length;
             while ((length = input.read(buffer)) != -1) {
@@ -135,7 +189,11 @@ public class ExecutePlacementStepUseCase {
                 if (count > attempt.sourceSize()) {
                     throw new IOException("Source exceeds published size");
                 }
-                output.write(buffer, 0, length);
+                output.write(
+                    buffer,
+                    0,
+                    length
+                );
             }
         }
         String checksum = HexFormat.of().formatHex(sourceDigest.digest());
@@ -146,8 +204,8 @@ public class ExecutePlacementStepUseCase {
     }
 
     private static InputStream decode(
-            InputStream input,
-            String profile
+        InputStream input,
+        String profile
     ) throws IOException {
         return switch (profile) {
             case "NONE" -> input;
@@ -157,8 +215,8 @@ public class ExecutePlacementStepUseCase {
     }
 
     private static OutputStream encode(
-            OutputStream output,
-            String profile
+        OutputStream output,
+        String profile
     ) throws IOException {
         return switch (profile) {
             case "NONE" -> output;

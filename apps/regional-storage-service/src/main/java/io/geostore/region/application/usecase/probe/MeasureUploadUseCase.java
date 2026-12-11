@@ -3,6 +3,11 @@ package io.geostore.region.application.usecase.probe;
 import io.geostore.region.application.boundary.AccessRules;
 import io.geostore.region.application.boundary.ObjectStore;
 import io.geostore.region.application.boundary.ProbeCleanup;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -10,9 +15,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.UUID;
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class MeasureUploadUseCase {
@@ -22,9 +24,9 @@ public class MeasureUploadUseCase {
     private static final int MAX_BYTES = 1 << 20;
 
     public MeasureUploadUseCase(
-            AccessRules accessRules,
-            ObjectStore objectStore,
-            ProbeCleanup probeCleanup
+        AccessRules accessRules,
+        ObjectStore objectStore,
+        ProbeCleanup probeCleanup
     ) {
         this.accessRules = accessRules;
         this.objectStore = objectStore;
@@ -32,12 +34,17 @@ public class MeasureUploadUseCase {
     }
 
     public void execute(
-            UUID bucketId,
-            UUID ownerId,
-            long length,
-            InputStream body
-    ) throws IOException, NoSuchAlgorithmException {
-        accessRules.require(bucketId, ownerId, AccessRules.Action.WRITE);
+        UUID bucketId,
+        UUID ownerId,
+        long length,
+        InputStream body
+    )
+            throws IOException, NoSuchAlgorithmException {
+        accessRules.require(
+            bucketId,
+            ownerId,
+            AccessRules.Action.WRITE
+        );
         if (length > MAX_BYTES) {
             throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE);
         }
@@ -47,19 +54,34 @@ public class MeasureUploadUseCase {
             throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE);
         }
         if (length >= 0 && data.length != length) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Probe length mismatch");
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Probe length mismatch"
+            );
         }
         if (data.length == 0) {
             return;
         }
         String key = "probes/" + UUID.randomUUID();
-        String checksum = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data));
-        var file = Files.createTempFile("geo-probe-", ".part");
+        String checksum =
+                HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data));
+        var file = Files.createTempFile(
+            "geo-probe-",
+            ".part"
+        );
         try {
-            Files.write(file, data);
+            Files.write(
+                file,
+                data
+            );
             probeCleanup.reserve(key);
             try {
-                objectStore.putVerified(key, file, data.length, checksum);
+                objectStore.putVerified(
+                    key,
+                    file,
+                    data.length,
+                    checksum
+                );
             } finally {
                 objectStore.remove(key);
                 probeCleanup.finish(key);

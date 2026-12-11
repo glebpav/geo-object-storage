@@ -10,7 +10,11 @@ public interface OperationalHistory {
 
     record Grant(UUID subjectId, String role) {}
 
-    String mode(UUID actor,UUID bucket);
+    String mode(
+        UUID actor,
+        UUID bucket
+    );
+
     List<Grant> grants(
         UUID actor,
         UUID bucket

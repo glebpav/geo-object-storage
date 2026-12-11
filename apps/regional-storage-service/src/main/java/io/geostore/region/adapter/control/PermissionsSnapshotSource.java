@@ -1,9 +1,11 @@
 package io.geostore.region.adapter.control;
 
-import io.geostore.region.application.boundary.PermissionsSource;
 import io.geostore.region.application.boundary.PermissionsProjection.Snapshot;
-import java.util.UUID;
+import io.geostore.region.application.boundary.PermissionsSource;
+
 import org.springframework.stereotype.Component;
+
+import java.util.UUID;
 
 @Component
 class PermissionsSnapshotSource implements PermissionsSource {
@@ -15,7 +17,14 @@ class PermissionsSnapshotSource implements PermissionsSource {
 
     @Override
     public Snapshot load(UUID bucketId) {
-        return controlClient.api().get().uri("/internal/v1/buckets/{id}/permissions", bucketId)
-                .retrieve().body(Snapshot.class);
+        return controlClient
+                .api()
+                .get()
+                .uri(
+                    "/internal/v1/buckets/{id}/permissions",
+                    bucketId
+                )
+                .retrieve()
+                .body(Snapshot.class);
     }
 }

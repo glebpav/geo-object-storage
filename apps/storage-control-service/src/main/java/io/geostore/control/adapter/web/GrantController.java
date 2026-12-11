@@ -1,11 +1,13 @@
 package io.geostore.control.adapter.web;
 
 import io.geostore.control.application.usecase.bucket.GrantBucketRoleUseCase;
-import java.util.Map;
-import java.util.UUID;
+
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/v1/buckets/{bucketId}/grants")
@@ -17,18 +19,22 @@ class GrantController {
     }
 
     @PutMapping("/{subject}/{role}")
-    Map<String,Long> grant(
-            @AuthenticationPrincipal Jwt jwt,
-            @PathVariable UUID bucketId,
-            @PathVariable UUID subject,
-            @PathVariable String role
+    Map<String, Long> grant(
+        @AuthenticationPrincipal Jwt jwt,
+        @PathVariable UUID bucketId,
+        @PathVariable UUID subject,
+        @PathVariable String role
     ) {
-        long revision = grantBucketRoleUseCase.execute(
-                bucketId,
-                UUID.fromString(jwt.getSubject()),
-                subject,
-                role
+        long revision =
+                grantBucketRoleUseCase.execute(
+                    bucketId,
+                    UUID.fromString(jwt.getSubject()),
+                    subject,
+                    role
+                );
+        return Map.of(
+            "revision",
+            revision
         );
-        return Map.of("revision", revision);
     }
 }

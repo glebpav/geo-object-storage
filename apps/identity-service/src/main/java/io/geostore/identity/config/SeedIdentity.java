@@ -6,6 +6,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Set;
@@ -37,10 +38,16 @@ public class SeedIdentity implements ApplicationRunner {
             identitySettings.adminLogin()
         );
         String initialPassword = Files.readString(identitySettings.passwordFile()).stripTrailing();
-        if (initialPassword.length() < 12) throw new IllegalArgumentException("Initial password is too short");
-        if (jdbcClient.sql("SELECT 1 FROM user_login WHERE principal_id=?")
-                .param(identitySettings.adminId()).query(Integer.class).optional().isEmpty()) {
-            jdbcClient.sql("INSERT INTO user_login(principal_id,login,password_hash) VALUES (?,?,?)")
+        if (initialPassword.length() < 12)
+            throw new IllegalArgumentException("Initial password is too short");
+        if (jdbcClient
+                .sql("SELECT 1 FROM user_login WHERE principal_id=?")
+                .param(identitySettings.adminId())
+                .query(Integer.class)
+                .optional()
+                .isEmpty()) {
+            jdbcClient
+                    .sql("INSERT INTO user_login(principal_id,login,password_hash) VALUES (?,?,?)")
                     .params(
                         identitySettings.adminId(),
                         identitySettings.adminLogin(),
@@ -62,7 +69,8 @@ public class SeedIdentity implements ApplicationRunner {
                 "\t",
                 -1
             );
-            if (row.length != 4 || row[3].length() < 20
+            if (row.length != 4
+                    || row[3].length() < 20
                     || !Set.of(
                         "geo-storage",
                         "geo-internal",
@@ -77,23 +85,37 @@ public class SeedIdentity implements ApplicationRunner {
                 "SERVICE",
                 client
             );
-            jdbcClient.sql("""
-                    INSERT INTO oauth_client(id,principal_id,audience) VALUES (?,?,?)
-                    ON CONFLICT(id) DO NOTHING
-                    """).params(
+            jdbcClient
+                    .sql(
+                            """
+                            INSERT INTO oauth_client(id,principal_id,audience) VALUES (?,?,?)
+                            ON CONFLICT(id) DO NOTHING
+                            """)
+                    .params(
                         UUID.fromString(client),
                         subject,
                         row[2]
-                    ).update();
-            UUID credential = UUID.nameUUIDFromBytes(("bootstrap:" + client).getBytes(StandardCharsets.UTF_8));
-            if (jdbcClient.sql("SELECT 1 FROM client_credential WHERE id=?")
-                    .param(credential).query(Integer.class).optional().isEmpty()) {
-                jdbcClient.sql("INSERT INTO client_credential(id,client_id,secret_hash) VALUES (?,?,?)")
+                    )
+                    .update();
+            UUID credential =
+                    UUID.nameUUIDFromBytes(
+                            ("bootstrap:" + client).getBytes(StandardCharsets.UTF_8));
+            if (jdbcClient
+                    .sql("SELECT 1 FROM client_credential WHERE id=?")
+                    .param(credential)
+                    .query(Integer.class)
+                    .optional()
+                    .isEmpty()) {
+                jdbcClient
+                        .sql(
+                                "INSERT INTO client_credential(id,client_id,secret_hash) VALUES"
+                                    + " (?,?,?)")
                         .params(
                             credential,
                             UUID.fromString(client),
                             passwordEncoder.encode(row[3])
-                        ).update();
+                        )
+                        .update();
             }
         }
     }
@@ -102,14 +124,18 @@ public class SeedIdentity implements ApplicationRunner {
         UUID client,
         String redirect
     ) {
-        jdbcClient.sql("""
-                INSERT INTO oauth_client(id,redirect_uri,audience) VALUES (?,?,'geo-storage')
-                ON CONFLICT(id) DO UPDATE SET redirect_uri=EXCLUDED.redirect_uri
-                WHERE oauth_client.principal_id IS NULL
-                """).params(
+        jdbcClient
+                .sql(
+                        """
+                        INSERT INTO oauth_client(id,redirect_uri,audience) VALUES (?,?,'geo-storage')
+                        ON CONFLICT(id) DO UPDATE SET redirect_uri=EXCLUDED.redirect_uri
+                        WHERE oauth_client.principal_id IS NULL
+                        """)
+                .params(
                     client,
                     redirect
-                ).update();
+                )
+                .update();
     }
 
     private void insertPrincipal(
@@ -117,11 +143,15 @@ public class SeedIdentity implements ApplicationRunner {
         String kind,
         String name
     ) {
-        jdbcClient.sql("INSERT INTO identity_principal(id,kind,display_name) VALUES (?,?,?) ON CONFLICT(id) DO NOTHING")
+        jdbcClient
+                .sql(
+                        "INSERT INTO identity_principal(id,kind,display_name) VALUES (?,?,?) ON"
+                            + " CONFLICT(id) DO NOTHING")
                 .params(
                     id,
                     kind,
                     name
-                ).update();
+                )
+                .update();
     }
 }

@@ -8,23 +8,29 @@ public interface PolicyDemandSource {
             Map<String, Double> observedRates,
             Map<String, Long> historyReads,
             double objectHours,
-            boolean complete
-    ) {}
+            boolean complete) {}
 
     record ModelConfig(
             Map<String, Object> parameters,
             double minHistoryObjectHours,
             double latencySlaMs,
-            double availabilityRequirement
-    ) {}
+            double availabilityRequirement) {}
 
     default long configVersion() {
         return 1;
     }
 
     default ModelConfig modelConfig(long version) {
-        return new ModelConfig(null, 24, 100, 0.99);
+        return new ModelConfig(
+            null,
+            24,
+            100,
+            0.99
+        );
     }
 
-    Result facts(UUID revisionId, UUID classId);
+    Result facts(
+        UUID revisionId,
+        UUID classId
+    );
 }

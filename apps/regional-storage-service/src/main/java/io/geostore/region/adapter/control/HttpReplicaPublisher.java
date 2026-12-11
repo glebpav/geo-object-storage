@@ -3,10 +3,13 @@ package io.geostore.region.adapter.control;
 import io.geostore.region.application.boundary.ReplicaPublisher;
 import io.geostore.region.domain.model.VerifiedUpload;
 import io.geostore.region.domain.model.WriteResult;
-import java.util.UUID;
+
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClientResponseException;
+
 import tools.jackson.databind.ObjectMapper;
+
+import java.util.UUID;
 
 @Component
 public class HttpReplicaPublisher implements ReplicaPublisher {
@@ -14,8 +17,8 @@ public class HttpReplicaPublisher implements ReplicaPublisher {
     private final ObjectMapper objectMapper;
 
     public HttpReplicaPublisher(
-            ControlClient controlClient,
-            ObjectMapper objectMapper
+        ControlClient controlClient,
+        ObjectMapper objectMapper
     ) {
         this.controlClient = controlClient;
         this.objectMapper = objectMapper;
@@ -24,22 +27,42 @@ public class HttpReplicaPublisher implements ReplicaPublisher {
     @Override
     public WriteResult publish(VerifiedUpload verifiedUpload) {
         var upload = verifiedUpload.upload();
-        var registration = new FirstCopy(
-                upload.ownerId(), upload.operationId(), upload.bucketId(), upload.key(), upload.expectedRevision(),
-                verifiedUpload.representationId(), verifiedUpload.physicalKey(), verifiedUpload.sourceSize(),
-                upload.contentType(), verifiedUpload.checksum(), "NONE", verifiedUpload.sourceSize(),
-                verifiedUpload.checksum()
-        );
+        var registration =
+                new FirstCopy(
+                    upload.ownerId(),
+                    upload.operationId(),
+                    upload.bucketId(),
+                    upload.key(),
+                    upload.expectedRevision(),
+                    verifiedUpload.representationId(),
+                    verifiedUpload.physicalKey(),
+                    verifiedUpload.sourceSize(),
+                    upload.contentType(),
+                    verifiedUpload.checksum(),
+                    "NONE",
+                    verifiedUpload.sourceSize(),
+                    verifiedUpload.checksum()
+                );
         try {
-            WriteResult result = controlClient.api().post().uri("/internal/v1/replicas/first")
-                    .body(registration).retrieve().body(WriteResult.class);
+            WriteResult result =
+                    controlClient
+                            .api()
+                            .post()
+                            .uri("/internal/v1/replicas/first")
+                            .body(registration)
+                            .retrieve()
+                            .body(WriteResult.class);
             if (result == null || result.operationId() == null) {
                 throw new IllegalStateException("Missing publication receipt");
             }
             return result;
         } catch (RestClientResponseException error) {
             if (error.getStatusCode().value() == 409) {
-                WriteResult conflict = objectMapper.readValue(error.getResponseBodyAsByteArray(), WriteResult.class);
+                WriteResult conflict =
+                        objectMapper.readValue(
+                            error.getResponseBodyAsByteArray(),
+                            WriteResult.class
+                        );
                 if (conflict != null && "CONFLICT".equals(conflict.status())) {
                     return conflict;
                 }
@@ -54,8 +77,14 @@ public class HttpReplicaPublisher implements ReplicaPublisher {
     }
 
     private WriteResult pending(VerifiedUpload upload) {
-        return new WriteResult(upload.upload().operationId(), null, "PENDING", null,
-                upload.upload().expectedRevision(), null);
+        return new WriteResult(
+            upload.upload().operationId(),
+            null,
+            "PENDING",
+            null,
+            upload.upload().expectedRevision(),
+            null
+        );
     }
 
     private record FirstCopy(
@@ -71,6 +100,5 @@ public class HttpReplicaPublisher implements ReplicaPublisher {
             String checksum,
             String profile,
             long encodedLength,
-            String encodedChecksum
-    ) {}
+            String encodedChecksum) {}
 }

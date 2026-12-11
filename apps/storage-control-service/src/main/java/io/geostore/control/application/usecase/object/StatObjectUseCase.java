@@ -1,8 +1,10 @@
 package io.geostore.control.application.usecase.object;
 
 import io.geostore.control.application.boundary.ObjectMetadata;
-import java.util.UUID;
+
 import org.springframework.stereotype.Service;
+
+import java.util.UUID;
 
 @Service
 public class StatObjectUseCase {
@@ -13,10 +15,14 @@ public class StatObjectUseCase {
     }
 
     public ObjectMetadata.Metadata execute(
-            UUID bucketId,
-            UUID subjectId,
-            String key
+        UUID bucketId,
+        UUID subjectId,
+        String key
     ) {
-        return objectMetadata.stat(bucketId, subjectId, key);
+        return objectMetadata.stat(
+            bucketId,
+            subjectId,
+            key
+        );
     }
 }

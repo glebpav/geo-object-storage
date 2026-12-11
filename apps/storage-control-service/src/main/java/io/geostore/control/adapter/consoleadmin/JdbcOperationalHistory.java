@@ -21,9 +21,21 @@ public class JdbcOperationalHistory implements OperationalHistory {
     }
 
     @Override
-    public String mode(UUID actor,UUID bucket) {
-        return jdbcClient.sql("SELECT b.read_mode FROM bucket b WHERE b.id=? AND EXISTS(SELECT FROM bucket_grant g WHERE g.bucket_id=b.id AND g.subject_id=?)")
-                .params(bucket,actor).query(String.class).optional().orElseThrow(()->new AccessDeniedException("Bucket role required"));
+    public String mode(
+        UUID actor,
+        UUID bucket
+    ) {
+        return jdbcClient
+                .sql(
+                        "SELECT b.read_mode FROM bucket b WHERE b.id=? AND EXISTS(SELECT FROM"
+                            + " bucket_grant g WHERE g.bucket_id=b.id AND g.subject_id=?)")
+                .params(
+                    bucket,
+                    actor
+                )
+                .query(String.class)
+                .optional()
+                .orElseThrow(() -> new AccessDeniedException("Bucket role required"));
     }
 
     @Override

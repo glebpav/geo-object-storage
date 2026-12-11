@@ -1,6 +1,7 @@
 package io.geostore.identity.config;
 
 import com.nimbusds.jose.jwk.RSAKey;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -16,16 +17,17 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import java.time.Instant;
-import java.time.Clock;
-import java.util.UUID;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 @Configuration(proxyBeanMethods = false)
 public class IdentitySecurity {
@@ -36,12 +38,22 @@ public class IdentitySecurity {
 
     @Bean
     UserDetailsService userDetailsService(JdbcClient jdbcClient) {
-        return name -> jdbcClient.sql("""
-                SELECT u.login, u.password_hash FROM user_login u
-                JOIN identity_principal p ON p.id=u.principal_id WHERE u.login=? AND p.enabled
-                """).param(name).query((rs, row) -> User.withUsername(rs.getString("login"))
-                        .password(rs.getString("password_hash")).roles("USER").build())
-                .optional().orElseThrow(() -> new UsernameNotFoundException("Unknown account"));
+        return name ->
+                jdbcClient
+                        .sql(
+                                """
+                                SELECT u.login, u.password_hash FROM user_login u
+                                JOIN identity_principal p ON p.id=u.principal_id WHERE u.login=? AND p.enabled
+                                """)
+                        .param(name)
+                        .query(
+                                (rs, row) ->
+                                        User.withUsername(rs.getString("login"))
+                                                .password(rs.getString("password_hash"))
+                                                .roles("USER")
+                                                .build())
+                        .optional()
+                        .orElseThrow(() -> new UsernameNotFoundException("Unknown account"));
     }
 
     @Bean
@@ -49,35 +61,47 @@ public class IdentitySecurity {
         RSAKey rsaKey,
         IdentitySettings identitySettings,
         Clock clock
-    ) throws Exception {
-        var decoder = NimbusJwtDecoder.withPublicKey(rsaKey.toRSAPublicKey())
-                .signatureAlgorithm(SignatureAlgorithm.RS256).validateType(false).build();
-        decoder.setJwtValidator(JwtValidators.createAtJwtValidator()
-                .issuer(identitySettings.issuer().toString())
-                .audience("geo-identity")
-                .validators(validators -> {
-                    validators.put(
-                        "client_id",
-                        new JwtClaimValidator<String>(
-                            "client_id",
-                            value -> {
-                        try {
-                            return value != null && UUID.fromString(value).toString().equals(value);
-                        } catch (IllegalArgumentException ignored) {
-                            return false;
-                        }
-                    }
-                        )
-                    );
-                    validators.put(
-                        "exp",
-                        new JwtClaimValidator<Instant>(
-                            "exp",
-                            expiry -> expiry != null && clock.instant().isBefore(expiry)
-                        )
-                    );
-                })
-                .build());
+    )
+            throws Exception {
+        var decoder =
+                NimbusJwtDecoder.withPublicKey(rsaKey.toRSAPublicKey())
+                        .signatureAlgorithm(SignatureAlgorithm.RS256)
+                        .validateType(false)
+                        .build();
+        decoder.setJwtValidator(
+                JwtValidators.createAtJwtValidator()
+                        .issuer(identitySettings.issuer().toString())
+                        .audience("geo-identity")
+                        .validators(
+                                validators -> {
+                                    validators.put(
+                                        "client_id",
+                                        new JwtClaimValidator<String>(
+                                            "client_id",
+                                            value -> {
+                                                        try {
+                                                            return value != null
+                                                                    && UUID.fromString(value)
+                                                                            .toString()
+                                                                            .equals(value);
+                                                        } catch (IllegalArgumentException ignored) {
+                                                            return false;
+                                                        }
+                                                    }
+                                        )
+                                    );
+                                    validators.put(
+                                        "exp",
+                                        new JwtClaimValidator<Instant>(
+                                            "exp",
+                                            expiry ->
+                                                            expiry != null
+                                                                    && clock.instant()
+                                                                            .isBefore(expiry)
+                                        )
+                                    );
+                                })
+                        .build());
         return decoder;
     }
 
@@ -119,22 +143,32 @@ public class IdentitySecurity {
         )
                 .cors(Customizer.withDefaults())
                 .csrf(csrf -> csrf.disable())
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth.requestMatchers("/v1/**").authenticated().anyRequest().permitAll())
+                .sessionManagement(
+                        session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(
+                        auth ->
+                                auth.requestMatchers("/v1/**")
+                                        .authenticated()
+                                        .anyRequest()
+                                        .permitAll())
                 .oauth2ResourceServer(resource -> resource.jwt(Customizer.withDefaults()))
                 .build();
     }
 
     @Bean
     SecurityFilterChain browserSecurity(HttpSecurity http) throws Exception {
-        return http.authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/oauth2/authorize").authenticated()
-                        .requestMatchers(
-                            "/login",
-                            "/logout",
-                            "/error"
-                        ).permitAll()
-                        .anyRequest().denyAll())
+        return http.authorizeHttpRequests(
+                        auth ->
+                                auth.requestMatchers("/oauth2/authorize")
+                                        .authenticated()
+                                        .requestMatchers(
+                                            "/login",
+                                            "/logout",
+                                            "/error"
+                                        )
+                                        .permitAll()
+                                        .anyRequest()
+                                        .denyAll())
                 .formLogin(Customizer.withDefaults())
                 .build();
     }
