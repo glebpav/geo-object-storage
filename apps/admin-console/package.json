@@ -8,6 +8,7 @@
     "check": "tsc --noEmit",
     "build": "npm run check && vite build",
     "e2e": "node e2e/placement.mjs",
+    "e2e:access-results": "node e2e/access-and-results.mjs",
     "e2e:admin": "node e2e/administration.mjs"
   },
   "dependencies": {

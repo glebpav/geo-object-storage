@@ -12,12 +12,15 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import tools.jackson.core.type.TypeReference;
+
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 @RestController
@@ -246,6 +249,7 @@ class DemandRepository implements PolicyDemandSource {
             readOnly = true,
             isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public Result facts(
+        UUID jobId,
         UUID revisionId,
         UUID classId
     ) {
@@ -257,85 +261,124 @@ class DemandRepository implements PolicyDemandSource {
                         .query(Long.class)
                         .single();
         var coverage = coverage();
-        if (coverage.start == null
-                || coverage.end == null
-                || !coverage.start.isBefore(coverage.end)) {
+        var observed = observedDemand(
+            jobId,
+            revisionId,
+            coverage,
+            seconds
+        );
+        if (coverage.start == null || coverage.end == null || !coverage.start.isBefore(coverage.end)) {
             return new Result(
-                Map.of(),
+                observed.orElseGet(Map::of),
                 Map.of(),
                 0,
-                false
+                observed.isPresent()
             );
         }
+        // Attribute only the covered part of each revision's early life spent in this class.
+        var history = new HashMap<String, Long>();
+        double objectHours = jdbcClient.sql("""
+                WITH intervals AS (
+                    SELECT r.id, greatest(i.started_at,r.published_at,:first) AS lo,
+                           least(i.ended_at,:last,r.published_at + :seconds * interval '1 second') AS hi
+                    FROM revision_class_interval i JOIN object_revision r ON r.id=i.revision_id
+                    WHERE i.class_id=:class AND r.id<>:revision AND i.started_at<:last
+                      AND r.published_at + :seconds * interval '1 second'>:first
+                ), observed AS (SELECT * FROM intervals WHERE lo<hi),
+                totals AS (SELECT coalesce(sum(extract(epoch FROM hi-lo)),0)/3600 AS hours FROM observed),
+                counts AS (
+                    SELECT d.origin_region,count(*) AS reads FROM observed i JOIN demand_read d
+                      ON d.revision_id=i.id AND d.served_at>=i.lo AND d.served_at<i.hi
+                    WHERE d.origin_region IS NOT NULL GROUP BY d.origin_region
+                )
+                SELECT t.hours,c.origin_region,c.reads FROM totals t LEFT JOIN counts c ON true
+                """)
+                .param(
+                    "first",
+                    coverage.start
+                ).param(
+                    "last",
+                    coverage.end
+                ).param(
+                    "seconds",
+                    seconds
+                ).param(
+                    "class",
+                    classId
+                ).param(
+                    "revision",
+                    revisionId
+                ).query(rs -> {
+                    double hours = 0;
+                    while (rs.next()) {
+                        hours = rs.getDouble("hours");
+                        String region = rs.getString("origin_region");
+                        if (region != null) history.put(
+                            region,
+                            rs.getLong("reads")
+                        );
+                    }
+                    return hours;
+                });
+        return new Result(
+            observed.orElseGet(Map::of),
+            Map.copyOf(history),
+            objectHours,
+            observed.isPresent()
+        );
+    }
+
+    private Optional<Map<String, Double>> observedDemand(
+        UUID jobId,
+        UUID revisionId,
+        Coverage coverage,
+        long seconds
+    ) {
+        // A delayed worker must consume the rates frozen for this job, even if later signals have arrived.
+        var frozen = jdbcClient.sql("""
+                SELECT coalesce(CASE WHEN s.snapshot #>> '{window,complete}' IS DISTINCT FROM 'false'
+                               AND r.published_at <= (s.decision->>'windowEnd')::timestamptz - :window * interval '1 second'
+                               AND s.requested_at <= (s.decision->>'windowEnd')::timestamptz + :window * interval '1 second'
+                           THEN s.decision->>'rates' END, 'null')
+                FROM evaluation_signal s JOIN object_revision r ON r.id=s.revision_id
+                WHERE s.signal_id=:job AND s.revision_id=:revision AND s.decision IS NOT NULL
+                """).param(
+                    "window",
+                    seconds
+                ).param(
+                    "job",
+                    jobId
+                ).param(
+                    "revision",
+                    revisionId
+                ).query(String.class).optional();
+        if (frozen.isPresent()) {
+            return Optional.ofNullable(objectMapper.readValue(
+                frozen.get(),
+                new TypeReference<Map<String, Double>>() {}
+            ));
+        }
+        // An initial job has no scheduler window yet. Its first complete observation initializes the estimate.
+        if (coverage.end == null) return Optional.empty();
         Instant until = coverage.end.toInstant();
         Instant start = until.minusSeconds(seconds);
-        var published =
-                jdbcClient
-                        .sql("SELECT published_at FROM object_revision WHERE id=?")
-                        .param(revisionId)
-                        .query(OffsetDateTime.class)
-                        .single()
-                        .toInstant();
-        boolean complete = coverage.contains(
+        if (!coverage.contains(
             start,
             until
-        ) && !published.isAfter(start);
-        Map<String, Double> observed = new HashMap<>();
-        if (complete)
-            reads(
-                revisionId,
-                start,
-                until
-            )
-                    .forEach((region, n) -> observed.put(
-                        region,
-                        n * 3600d / seconds
-                    ));
-        // Compare first fully covered age windows with the initial phase of this class, counting
-        // quiet objects too.
-        String cohort =
-                """
-                WITH cohort AS (
-                    SELECT DISTINCT r.id,r.published_at FROM object_revision r JOIN evaluation_job j ON j.revision_id=r.id
-                    WHERE j.class_id=? AND j.cause='FIRST_PUBLICATION' AND r.id<>?
-                      AND r.published_at>=? AND r.published_at<=?::timestamptz - (? * interval '1 second'))
-                """;
-        Object[] parameters = {classId, revisionId, coverage.start, coverage.end, seconds};
-        long objects =
-                jdbcClient
-                        .sql(cohort + "SELECT count(*) FROM cohort")
-                        .params(parameters)
-                        .query(Long.class)
-                        .single();
-        var history = new HashMap<String, Long>();
-        jdbcClient
-                .sql(
-                        cohort
-                                + """
-                                SELECT d.origin_region,count(*) FROM cohort c JOIN demand_read d ON d.revision_id=c.id
-                                WHERE d.origin_region IS NOT NULL AND d.served_at>=c.published_at
-                                  AND d.served_at<c.published_at + (:age * interval '1 second') GROUP BY d.origin_region
-                                """
-                                        .replace(
-                                            ":age",
-                                            Long.toString(seconds)
-                                        ))
-                .params(parameters)
-                .query(
-                        (rs, n) -> {
-                            history.put(
-                                rs.getString(1),
-                                rs.getLong(2)
-                            );
-                            return rs.getLong(2);
-                        })
-                .list();
-        return new Result(
-            Map.copyOf(observed),
-            Map.copyOf(history),
-            objects * (seconds / 3600d),
-            complete
-        );
+        ) || until.isBefore(Instant.now().minusSeconds(seconds))) return Optional.empty();
+        var published = jdbcClient.sql("SELECT published_at FROM object_revision WHERE id=?")
+                .param(revisionId).query(OffsetDateTime.class).single().toInstant();
+        if (published.isAfter(start)) return Optional.empty();
+        Map<String, Double> rates = new HashMap<>();
+        reads(
+            revisionId,
+            start,
+            until
+        ).forEach((region, count) -> rates.put(
+            region,
+            count * 3600d / seconds
+        ));
+        return Optional.of(Map.copyOf(rates));
     }
 
     static OffsetDateTime time(Instant value) {

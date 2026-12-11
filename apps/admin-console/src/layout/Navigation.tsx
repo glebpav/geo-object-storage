@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import type { ConsoleAccess } from '../api/control'
 
 export const sections = {
   buckets: 'Бакеты',
@@ -9,6 +10,13 @@ export const sections = {
   operations: 'Операции',
 }
 export type Section = keyof typeof sections
+export const allowedSections = (access: ConsoleAccess): Section[] => [
+  'buckets',
+  ...(access.managePolicies ? ['policies' as const] : []),
+  ...(access.manageRegions ? ['regions' as const] : []),
+  ...(access.manageAccounts ? ['accounts' as const] : []),
+  'operations',
+]
 export function route(section: Section, params: Record<string, string> = {}) {
   return '#' + new URLSearchParams({ section, ...params }).toString()
 }
@@ -28,10 +36,12 @@ export function useRoute() {
 export function Frame({
   children,
   section,
+  visibleSections,
   logout,
 }: {
   children: ReactNode
   section: Section
+  visibleSections: Section[]
   logout: () => void
 }) {
   const [collapsed, setCollapsed] = useState(localStorage.getItem('geo.console.collapse') === 'yes')
@@ -90,12 +100,12 @@ export function Frame({
           <strong>Хранилище</strong>
         </div>
         <nav aria-label="Разделы консоли">
-          {Object.entries(sections).map(([id, title], index) => (
+          {visibleSections.map((id, index) => (
             <a
               key={id}
-              href={route(id as Section)}
-              title={title}
-              aria-label={title}
+              href={route(id)}
+              title={sections[id]}
+              aria-label={sections[id]}
               aria-current={section === id ? 'page' : undefined}
               ref={index === 0 ? firstLink : undefined}
               onClick={() => {
@@ -103,9 +113,9 @@ export function Frame({
               }}
             >
               <span className="nav-icon" aria-hidden="true">
-                {['▤', '≋', '◎', '♙', '↔'][index]}
+                {{ buckets: '▤', policies: '≋', regions: '◎', accounts: '♙', operations: '↔' }[id]}
               </span>
-              <span>{title}</span>
+              <span>{sections[id]}</span>
             </a>
           ))}
         </nav>

@@ -33,6 +33,12 @@ databaseChangeLog:
       file: 013-scheduling.yaml
       relativeToChangelogFile: true
   - include:
+      file: 027-demand-class-intervals.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: 029-manual-results.yaml
+      relativeToChangelogFile: true
+  - include:
       file: 014-region-recovery.yaml
       relativeToChangelogFile: true
   - include:

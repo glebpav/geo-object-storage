@@ -2,16 +2,24 @@ import { useCallback, useState } from 'react'
 import { api } from '../api/control'
 import { ObjectActions } from '../admin/ObjectActions'
 import { Evaluate } from '../admin/Policies'
-import type { Placement, StorageClass } from '../api/control'
+import type { ConsoleAccess, Placement, StorageClass } from '../api/control'
 import { route } from '../layout/Navigation'
 import { bytes, date, label, pending, Result, status, useResource } from '../layout/Resource'
 
-type Card = { bucket: string; name: string; objectKey: string; tab: string; prefix: string; cursor: string }
+type Card = {
+  access: ConsoleAccess
+  bucket: string
+  name: string
+  objectKey: string
+  tab: string
+  prefix: string
+  cursor: string
+}
 const tabNames = { file: 'Файл', placement: 'Размещение', jobs: 'Расчёты и операции' }
 const activePlacement = (data: Placement) =>
   data.jobs.some((job) => pending(job.status)) ||
   (data.replicas.length < data.minReplicas && !data.jobs.some((job) => job.status === 'FAILED'))
-function FileTab({ bucket, objectKey }: Pick<Card, 'bucket' | 'objectKey'>) {
+function FileTab({ access, bucket, objectKey }: Pick<Card, 'access' | 'bucket' | 'objectKey'>) {
   const load = useCallback(
     (signal: AbortSignal) => api.metadata(bucket, objectKey, signal),
     [bucket, objectKey],
@@ -35,7 +43,12 @@ function FileTab({ bucket, objectKey }: Pick<Card, 'bucket' | 'objectKey'>) {
               <code>{file.checksum}</code>
             </dd>
           </dl>
-          <ObjectActions bucket={bucket} objectKey={objectKey} file={file} />
+          <ObjectActions
+            canShare={access.bucket.shareObjects}
+            bucket={bucket}
+            objectKey={objectKey}
+            file={file}
+          />
         </>
       )}
     </Result>
@@ -91,7 +104,12 @@ function Assign({
     </form>
   )
 }
-function PolicyTab({ bucket, objectKey, jobs }: Pick<Card, 'bucket' | 'objectKey'> & { jobs: boolean }) {
+function PolicyTab({
+  access,
+  bucket,
+  objectKey,
+  jobs,
+}: Pick<Card, 'access' | 'bucket' | 'objectKey'> & { jobs: boolean }) {
   const load = useCallback(
     (signal: AbortSignal) => api.placement(bucket, objectKey, signal),
     [bucket, objectKey],
@@ -102,7 +120,7 @@ function PolicyTab({ bucket, objectKey, jobs }: Pick<Card, 'bucket' | 'objectKey
     <Result resource={placement}>
       {(data) => (
         <>
-          {jobs && (
+          {jobs && access.managePolicies && (
             <details>
               <summary>Ручной пересчёт</summary>
               <Evaluate revisionId={data.revisionId} />
@@ -171,7 +189,10 @@ function PolicyTab({ bucket, objectKey, jobs }: Pick<Card, 'bucket' | 'objectKey
 }
 export function ObjectCard(props: Card) {
   const { bucket, name, objectKey, prefix, cursor, tab } = props
-  const selected = Object.hasOwn(tabNames, tab) ? tab : 'file'
+  const visible = Object.entries(tabNames).filter(([id]) =>
+    id === 'file' ? props.access.bucket.readObjects : props.access.bucket.viewPlacement,
+  )
+  const selected = visible.some(([id]) => id === tab) ? tab : visible[0]?.[0]
   return (
     <>
       <a className="crumb" href={route('buckets', { bucket, name, prefix, cursor })}>
@@ -179,7 +200,7 @@ export function ObjectCard(props: Card) {
       </a>
       <h1>{objectKey}</h1>
       <nav aria-label="Вкладки объекта" className="tabs">
-        {Object.entries(tabNames).map(([id, label]) => (
+        {visible.map(([id, label]) => (
           <a
             key={id}
             aria-current={id === selected ? 'page' : undefined}
@@ -189,7 +210,13 @@ export function ObjectCard(props: Card) {
           </a>
         ))}
       </nav>
-      {selected === 'file' ? <FileTab {...props} /> : <PolicyTab {...props} jobs={selected === 'jobs'} />}
+      {!selected ? (
+        <p role="alert">Для этого действия недостаточно прав.</p>
+      ) : selected === 'file' ? (
+        <FileTab {...props} />
+      ) : (
+        <PolicyTab {...props} jobs={selected === 'jobs'} />
+      )}
     </>
   )
 }

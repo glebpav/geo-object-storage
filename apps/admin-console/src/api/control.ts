@@ -43,6 +43,19 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
   return text ? (JSON.parse(text) as T) : (undefined as T)
 }
 
+export type ConsoleAccess = {
+  createBuckets: boolean
+  managePolicies: boolean
+  manageRegions: boolean
+  manageAccounts: boolean
+  bucket: {
+    listObjects: boolean
+    readObjects: boolean
+    shareObjects: boolean
+    viewPlacement: boolean
+    manageAccess: boolean
+  }
+}
 export type Bucket = { id: string; name: string }
 export type ObjectRow = { key: string; revisionId: string; sourceSize: number; publishedAt: string }
 export type Metadata = ObjectRow & { contentType: string; checksum: string }
@@ -76,6 +89,10 @@ type Page<T> = { items: T[]; nextCursor?: string }
 const bucketPath = (id: string) => '/v1/buckets/' + encodeURIComponent(id)
 const query = (values: Record<string, string>) => new URLSearchParams(values).toString()
 export const api = {
+  access: (bucket: string, signal: AbortSignal) =>
+    request<ConsoleAccess>('/v1/console/access' + (bucket ? '?bucketId=' + encodeURIComponent(bucket) : ''), {
+      signal,
+    }),
   buckets: (signal: AbortSignal) => request<Page<Bucket>>('/v1/buckets', { signal }),
   objects: (id: string, prefix: string, cursor: string, signal: AbortSignal) =>
     request<Page<ObjectRow>>(

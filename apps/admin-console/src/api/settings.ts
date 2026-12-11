@@ -27,6 +27,12 @@ export type Model = {
 }
 export type Version<T> = { version: number; settings: T }
 const json = (method: string, value: unknown) => ({ method, body: JSON.stringify(value) })
+export type EvaluationRequest = {
+  requestId: string
+  status: string
+  items: { revisionId: string; status: string; jobId?: string }[]
+  nextAfter?: string
+}
 export const settings = {
   routing: (signal: AbortSignal) => request<Routing>('/v1/admin/routing', { signal }),
   updateRouting: (value: Routing) => request<Routing>('/v1/admin/routing', json('PUT', value)),
@@ -46,11 +52,13 @@ export const settings = {
   model: (signal: AbortSignal) => request<Version<Model>>('/v1/policy/model', { signal }),
   saveModel: (expectedVersion: number, value: Model) =>
     request<Version<Model>>('/v1/policy/model', json('PUT', { expectedVersion, settings: value })),
-  scan: (id: string) =>
-    request<{ requestId: string; status: string }>('/v1/evaluation-requests/' + encodeURIComponent(id)),
-  evaluate: (requestId: string, scope: { classId: string } | { revisionId: string }) =>
-    request<{ requestId: string; status: string }>(
-      '/v1/evaluation-requests',
-      json('POST', { requestId, ...scope }),
+  scan: (id: string, after: string, signal: AbortSignal) =>
+    request<EvaluationRequest>(
+      '/v1/evaluation-requests/' +
+        encodeURIComponent(id) +
+        (after ? '?after=' + encodeURIComponent(after) : ''),
+      { signal },
     ),
+  evaluate: (requestId: string, scope: { classId: string } | { revisionId: string }) =>
+    request<EvaluationRequest>('/v1/evaluation-requests', json('POST', { requestId, ...scope })),
 }

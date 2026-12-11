@@ -50,7 +50,9 @@ class SchedulerPostgresTest {
                         "002-access",
                         "003-publication",
                         "006-policy",
-                        "013-scheduling"
+                        "013-scheduling",
+                        "029-manual-results",
+                        "027-demand-class-intervals"
                     )) {
                 var migration = new SpringLiquibase();
                 migration.setDataSource(database);
@@ -193,6 +195,7 @@ class SchedulerPostgresTest {
                 )
             );
             assertThat(demand.facts(
+                UUID.randomUUID(),
                 revision,
                 policy
             ).complete()).isFalse();
@@ -213,6 +216,7 @@ class SchedulerPostgresTest {
                 )
             );
             assertThat(demand.facts(
+                UUID.randomUUID(),
                 revision,
                 policy
             ).observedRates()).isEqualTo(Map.of(
@@ -220,6 +224,7 @@ class SchedulerPostgresTest {
                 1d
             ));
             assertThat(demand.facts(
+                UUID.randomUUID(),
                 revision,
                 policy
             ).complete()).isTrue();

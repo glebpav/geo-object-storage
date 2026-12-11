@@ -97,7 +97,10 @@ public class PostgresEvaluations implements Evaluations {
         var snapshot =
                 new Snapshot(
                     UUID.randomUUID(),
-                    objectMapper.valueToTree(policyInputs.load(current))
+                    objectMapper.valueToTree(policyInputs.load(
+                        jobId,
+                        current
+                    ))
                 );
         jdbcClient
                 .sql("INSERT INTO evaluation_snapshot VALUES (?,?,?,?::jsonb)")

@@ -1,0 +1,21 @@
+databaseChangeLog:
+  - changeSet:
+      id: 029-manual-evaluation-results
+      author: geo-object-storage
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE evaluation_signal ADD COLUMN scan_request_id uuid REFERENCES evaluation_scan(request_id);
+              CREATE INDEX manual_scan_results ON evaluation_signal(scan_request_id, revision_id)
+                WHERE scan_request_id IS NOT NULL;
+              -- Older scans derived each signal UUID from the scan and revision using Java nameUUIDFromBytes.
+              WITH historical AS (
+                SELECT s.signal_id, r.request_id,
+                  decode(md5(r.request_id::text || '/' || s.revision_id::text), 'hex') AS digest
+                FROM evaluation_signal s JOIN evaluation_scan r ON r.scan_at=s.requested_at
+                  AND r.config_version=s.config_version AND r.kind='MANUAL'
+                WHERE s.kind='MANUAL'
+              )
+              UPDATE evaluation_signal s SET scan_request_id=h.request_id FROM historical h
+              WHERE s.signal_id=h.signal_id AND uuid_send(s.signal_id) =
+                set_byte(set_byte(h.digest,6, (get_byte(h.digest,6) & 15) | 48),8, (get_byte(h.digest,8) & 63) | 128);

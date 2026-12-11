@@ -1,0 +1,43 @@
+databaseChangeLog:
+  - changeSet:
+      id: 027-track-revision-class-membership
+      author: geo-object-storage
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE revision_class_interval (
+                id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                revision_id uuid NOT NULL REFERENCES object_revision,
+                class_id uuid NOT NULL REFERENCES storage_class,
+                started_at timestamptz NOT NULL,
+                ended_at timestamptz CHECK (ended_at >= started_at)
+              );
+              CREATE UNIQUE INDEX revision_class_open ON revision_class_interval(revision_id) WHERE ended_at IS NULL;
+              CREATE INDEX revision_class_history ON revision_class_interval(class_id,started_at);
+              LOCK TABLE object_head IN SHARE ROW EXCLUSIVE MODE;
+              INSERT INTO revision_class_interval(revision_id,class_id,started_at)
+              SELECT current_revision_id,storage_class_id,statement_timestamp() FROM object_head
+              WHERE current_revision_id IS NOT NULL;
+        - sql:
+            splitStatements: false
+            sql: |
+              CREATE FUNCTION record_revision_class_interval() RETURNS trigger LANGUAGE plpgsql AS $$
+              DECLARE boundary_time timestamptz := clock_timestamp();
+              BEGIN
+                IF OLD.current_revision_id IS NOT NULL THEN
+                  UPDATE revision_class_interval SET ended_at=boundary_time
+                  WHERE revision_id=OLD.current_revision_id AND ended_at IS NULL;
+                END IF;
+                IF NEW.current_revision_id IS NOT NULL THEN
+                  INSERT INTO revision_class_interval(revision_id,class_id,started_at)
+                  VALUES (NEW.current_revision_id,NEW.storage_class_id,boundary_time);
+                END IF;
+                RETURN NULL;
+              END;
+              $$;
+        - sql:
+            sql: |
+              CREATE TRIGGER record_revision_class AFTER UPDATE OF current_revision_id,storage_class_id ON object_head
+              FOR EACH ROW WHEN (OLD.current_revision_id IS DISTINCT FROM NEW.current_revision_id OR
+                                 OLD.storage_class_id IS DISTINCT FROM NEW.storage_class_id)
+              EXECUTE FUNCTION record_revision_class_interval();

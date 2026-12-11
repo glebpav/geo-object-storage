@@ -73,10 +73,12 @@ async function download(bucket: string, key: string, file: Metadata) {
   throw new Error(failure)
 }
 export function ObjectActions({
+  canShare,
   bucket,
   objectKey,
   file,
 }: {
+  canShare: boolean
   bucket: string
   objectKey: string
   file: Metadata
@@ -121,38 +123,40 @@ export function ObjectActions({
           Скачать
         </button>
       </div>
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault()
-          setBusy(true)
-          setError('')
-          setLink(undefined)
-          try {
-            const result = await request<{ url: string; expiresAt: string }>(
-              '/v1/buckets/' + encodeURIComponent(bucket) + '/links?key=' + encodeURIComponent(objectKey),
-              { method: 'POST', body: JSON.stringify({ ttlSeconds: ttl }) },
-            )
-            setLink(result)
-          } catch (error) {
-            setError(message(error))
-          } finally {
-            setBusy(false)
-          }
-        }}
-      >
-        <label>
-          Срок ссылки, секунд
-          <input
-            value={ttl}
-            type="number"
-            min={1}
-            required
-            onChange={(e) => setTtl(e.target.valueAsNumber)}
-          />
-        </label>
-        <button disabled={busy}>Выдать временную ссылку</button>
-      </form>
-      {link && (
+      {canShare && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault()
+            setBusy(true)
+            setError('')
+            setLink(undefined)
+            try {
+              const result = await request<{ url: string; expiresAt: string }>(
+                '/v1/buckets/' + encodeURIComponent(bucket) + '/links?key=' + encodeURIComponent(objectKey),
+                { method: 'POST', body: JSON.stringify({ ttlSeconds: ttl }) },
+              )
+              setLink(result)
+            } catch (error) {
+              setError(message(error))
+            } finally {
+              setBusy(false)
+            }
+          }}
+        >
+          <label>
+            Срок ссылки, секунд
+            <input
+              value={ttl}
+              type="number"
+              min={1}
+              required
+              onChange={(e) => setTtl(e.target.valueAsNumber)}
+            />
+          </label>
+          <button disabled={busy}>Выдать временную ссылку</button>
+        </form>
+      )}
+      {canShare && link && (
         <div>
           <label>
             Ссылка до {new Date(link.expiresAt).toLocaleString('ru')}

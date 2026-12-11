@@ -132,7 +132,10 @@ class RegionEnrollmentPolicyTest {
             PolicyInputs.Context context
     ) {
         var input = new ObjectMapper().convertValue(
-                inputs.load(context),
+                inputs.load(
+                    UUID.randomUUID(),
+                    context
+                ),
                 RevisionPolicyInput.class
         );
         return new CalculateRevisionPolicyUseCase().execute(input);

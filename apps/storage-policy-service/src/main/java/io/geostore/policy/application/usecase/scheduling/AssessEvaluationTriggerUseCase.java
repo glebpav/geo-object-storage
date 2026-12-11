@@ -156,7 +156,7 @@ public final class AssessEvaluationTriggerUseCase {
         if (!window.complete) {
             return new Decision(
                 List.copyOf(reasons),
-                signal.previousRates,
+                null,
                 0,
                 0,
                 0,

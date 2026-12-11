@@ -66,7 +66,10 @@ public class PolicyInputs {
         return provider == null ? 1 : provider.configVersion();
     }
 
-    Map<String, Object> load(Context context) {
+    Map<String, Object> load(
+        UUID jobId,
+        Context context
+    ) {
         var inputs = new HashMap<String, Object>();
         inputs.put(
             "sourceBytes",
@@ -138,6 +141,7 @@ public class PolicyInputs {
         var provider = demandSource.getIfAvailable();
         if (provider != null) {
             var facts = provider.facts(
+                jobId,
                 context.revisionId(),
                 context.classId()
             );

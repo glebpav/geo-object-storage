@@ -2,6 +2,7 @@ package io.geostore.control.adapter.persistence;
 
 import io.geostore.control.application.boundary.Lifecycle;
 import io.geostore.control.application.boundary.ObjectPublications;
+import io.geostore.control.domain.model.BucketCapabilities;
 import io.geostore.control.domain.model.WriteReceipt;
 
 import org.springframework.http.HttpStatus;
@@ -343,9 +344,7 @@ public class PostgresLifecycle implements Lifecycle {
                         )
                         .query(String.class)
                         .list();
-        return roles.contains("BUCKET_ADMIN")
-                || roles.contains("SHARE")
-                        && (roles.contains("READER") || roles.contains("EDITOR"));
+        return BucketCapabilities.from(roles).shareObjects();
     }
 
     private void require(

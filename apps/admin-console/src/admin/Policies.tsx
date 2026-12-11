@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import type { EvaluationRequest } from '../api/settings'
+import { route } from '../layout/Navigation'
+import { useCallback, useState } from 'react'
 import { settings } from '../api/settings'
 import type { ClassSpec, Model, Scheduler } from '../api/settings'
 import { label, Result, status, useResource } from '../layout/Resource'
@@ -272,6 +274,49 @@ function ClassForm({ initial, saved }: { initial?: ClassSpec; saved: () => void 
     </form>
   )
 }
+const awaitingJobs = (page: EvaluationRequest) =>
+  page.status === 'PENDING' || page.items.some((item) => !item.jobId && item.status === 'PENDING')
+
+function EvaluationResults({ id }: { id: string }) {
+  const [after, setAfter] = useState('')
+  const load = useCallback((signal: AbortSignal) => settings.scan(id, after, signal), [id, after])
+  const results = useResource(load, awaitingJobs)
+  return (
+    <section aria-label="Результаты пересчёта">
+      <Result resource={results}>
+        {(page) => (
+          <>
+            <p role="status">
+              {status(page.status)} · {id}
+            </p>
+            {page.items.length === 0 && page.status === 'SCANNED' && <p>В выборке нет текущих редакций.</p>}
+            {page.items.map((item) => (
+              <div key={item.revisionId} className="row">
+                <span>
+                  Редакция <code>{item.revisionId}</code> · {status(item.status)}
+                </span>
+                {item.jobId && <a href={route('operations', { id: item.jobId })}>Открыть расчёт</a>}
+              </div>
+            ))}
+            <div className="actions">
+              {after && (
+                <button type="button" onClick={() => setAfter('')}>
+                  К началу
+                </button>
+              )}
+              {page.nextAfter && (
+                <button type="button" onClick={() => setAfter(page.nextAfter!)}>
+                  Следующая страница
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </Result>
+    </section>
+  )
+}
+
 export function Evaluate({ revisionId }: { revisionId?: string }) {
   const [scope, setScope] = useState<'revisionId' | 'classId'>('revisionId'),
     [id, setId] = useState(revisionId ?? ''),
@@ -290,7 +335,7 @@ export function Evaluate({ revisionId }: { revisionId?: string }) {
             request,
             scope === 'revisionId' ? { revisionId: id } : { classId: id },
           )
-          setResult(status(evaluation.status) + ' · ' + evaluation.requestId)
+          setResult('')
           setAccepted(evaluation.requestId)
           setRequest(crypto.randomUUID())
         } catch (error) {
@@ -332,21 +377,7 @@ export function Evaluate({ revisionId }: { revisionId?: string }) {
         Запустить расчёт
       </button>
       {result && <p role="status">{result}</p>}
-      {accepted && (
-        <button
-          type="button"
-          onClick={async () => {
-            try {
-              const scan = await settings.scan(accepted)
-              setResult(status(scan.status) + ' · ' + scan.requestId)
-            } catch (e) {
-              setResult(explain(e))
-            }
-          }}
-        >
-          Проверить состояние запроса
-        </button>
-      )}
+      {accepted && <EvaluationResults key={accepted} id={accepted} />}
     </form>
   )
 }

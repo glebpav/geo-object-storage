@@ -197,17 +197,32 @@ public class JdbcPlacementConsole implements PlacementConsole {
         UUID actor,
         UUID id
     ) {
-        record Owner(UUID bucketId, UUID jobId, UUID planId, String cause, String state) {}
+        record Owner(
+                UUID bucketId,
+                UUID jobId,
+                UUID planId,
+                String cause,
+                String state,
+                UUID initiator,
+                boolean ownManualResult
+        ) {}
         var owner =
                 jdbcClient
                         .sql(
                                 """
-                                SELECT r.bucket_id,j.job_id,p.id AS plan_id,j.cause,COALESCE(p.state,j.state) AS state
+                                SELECT r.bucket_id,j.job_id,p.id AS plan_id,j.cause,COALESCE(p.state,j.state) AS state,
+                                    m.actor_id AS initiator, EXISTS (
+                                        SELECT FROM system_grant g WHERE g.subject_id=? AND g.subject_id=m.actor_id
+                                        AND g.permission_key='MANAGE_POLICY'
+                                    ) AS own_manual_result
                                 FROM evaluation_job j JOIN object_revision r ON r.id=j.revision_id
                                 LEFT JOIN policy_plan p ON p.job_id=j.job_id
+                                LEFT JOIN evaluation_signal s ON s.signal_id=j.job_id
+                                LEFT JOIN evaluation_scan m ON m.request_id=s.scan_request_id
                                 WHERE j.job_id=? OR p.id=? OR EXISTS (SELECT FROM policy_step s WHERE s.plan_id=p.id AND s.id=?)
                                 """)
                         .params(
+                            actor,
                             id,
                             id,
                             id
@@ -219,11 +234,13 @@ public class JdbcPlacementConsole implements PlacementConsole {
             actor,
             id
         );
-        permission(
-            actor,
-            owner.bucketId(),
-            false
-        );
+        if (!owner.ownManualResult()) {
+            permission(
+                actor,
+                owner.bucketId(),
+                false
+            );
+        }
         var steps =
                 jdbcClient
                         .sql(
@@ -237,7 +254,7 @@ public class JdbcPlacementConsole implements PlacementConsole {
         return new Operation(
             id,
             owner.state(),
-            null,
+            owner.initiator() == null ? null : owner.initiator().toString(),
             owner.cause(),
             steps,
             List.of()

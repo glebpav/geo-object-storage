@@ -1,18 +1,25 @@
 /** Browser acceptance for the full console against the local three-region demo. */
 import { chromium } from 'playwright'
 import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { createHash, X509Certificate, randomUUID } from 'node:crypto'
 import { request as httpsRequest } from 'node:https'
 import assert from 'node:assert/strict'
 
-const local = new URL('../../../deploy/compose/.local/', import.meta.url)
+const local = process.env.GEO_CONSOLE_FIXTURE_DIR
+  ? pathToFileURL(resolve(process.env.GEO_CONSOLE_FIXTURE_DIR) + '/')
+  : new URL('../../../deploy/compose/.local/', import.meta.url)
 const ca = await readFile(new URL('tls.pem', local))
 const fingerprint = createHash('sha256')
   .update(new X509Certificate(ca).publicKey.export({ type: 'spki', format: 'der' }))
   .digest('base64')
-const center = 'https://localhost:18443',
-  identity = 'https://localhost:18447',
-  a = 'https://localhost:18444'
+const offset = Number(process.env.GEO_CONSOLE_PORT_OFFSET ?? 0)
+assert(Number.isInteger(offset) && 18443 + offset > 0 && 18448 + offset <= 65535)
+const endpoint = (port) => 'https://localhost:' + (port + offset)
+const center = endpoint(18443)
+const identity = endpoint(18447)
+const a = endpoint(18444)
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_EXECUTABLE,
   args: ['--ignore-certificate-errors-spki-list=' + fingerprint],
@@ -54,7 +61,7 @@ const section = (title) =>
     .getByRole('link', { name: title, exact: true })
     .click()
 try {
-  await page.goto('https://localhost:18448/')
+  await page.goto(endpoint(18448))
   await page.getByRole('button', { name: 'Войти в консоль' }).click()
   await page.locator('[name=username]').fill('admin')
   await page
@@ -84,6 +91,8 @@ try {
     content,
   )
   assert.equal(put.status, 200)
+  const revision = JSON.parse(put.bytes).revisionId
+  assert(revision)
   await section('Сервисные аккаунты')
   await page.getByLabel('Имя приложения').fill(accountName)
   await page.getByRole('button', { name: 'Создать аккаунт' }).click()
@@ -133,7 +142,8 @@ try {
   await section('Бакеты')
   await page.getByRole('link', { name: bucketName, exact: true }).click()
   await page.getByRole('link', { name: key, exact: true }).click()
-  await page.getByRole('alert').getByText('Для этого действия недостаточно прав.').waitFor()
+  await page.getByRole('heading', { name: /Готовые копии/ }).waitFor()
+  assert.equal(await page.getByRole('link', { name: 'Файл', exact: true }).count(), 0)
   assert.equal(await page.getByRole('button', { name: 'Скачать', exact: true }).count(), 0)
   assert.equal(await page.getByRole('button', { name: 'Выдать временную ссылку', exact: true }).count(), 0)
   assert.equal(
@@ -154,7 +164,12 @@ try {
   await page.getByRole('link', { name: 'Размещение', exact: true }).click()
   await page.getByRole('heading', { name: /Готовые копии/ }).waitFor()
   await grant('READER')
+  await page.getByRole('link', { name: 'Расчёты и операции', exact: true }).click()
+  await page.getByRole('link', { name: 'Файл', exact: true }).click()
+  await page.getByRole('button', { name: 'Скачать', exact: true }).waitFor()
+  assert.equal(await page.getByRole('button', { name: 'Выдать временную ссылку' }).count(), 0)
   await grant('SHARE')
+  await page.getByRole('link', { name: 'Размещение', exact: true }).click()
   await until(
     'regional reader grant',
     async () => (await call(a + path + '/access?action=READ', 'GET', bearer(user))).status === 204,
@@ -253,8 +268,14 @@ try {
   await page.getByRole('heading', { name: /Повторный расчёт/ }).waitFor()
   await page.getByRole('button', { name: 'Модель', exact: true }).click()
   await page.getByRole('heading', { name: /Математическая модель/ }).waitFor()
+  await page.getByRole('button', { name: 'Ручной пересчёт', exact: true }).click()
+  await page.getByLabel('Идентификатор', { exact: true }).fill(revision)
+  await page.getByRole('button', { name: 'Запустить расчёт' }).click()
+  await page.getByRole('link', { name: 'Открыть расчёт' }).click({ timeout: 90000 })
+  await page.getByRole('heading', { name: 'Операция', exact: true }).waitFor()
+  await page.getByText('Инициатор', { exact: true }).waitFor()
   console.log(
-    'PASS: UI bucket and account, delegated admin, revoked user read, independent operator placement access, READ + SHARE restored, private download and signed browser URL in dark and light themes, separate D1/D2 credentials, JOINING excluded, routing and model forms.',
+    'PASS: manual recalculation opens its registered operation, UI bucket and account, delegated admin, revoked user read, independent operator placement access, READ + SHARE restored, private download and signed browser URL in dark and light themes, separate D1/D2 credentials, JOINING excluded, routing and model forms.',
   )
 } finally {
   await browser.close()

@@ -179,18 +179,37 @@ public class EvaluationSignals {
         Instant at,
         long version
     ) {
+        signal(
+            id,
+            revision,
+            kind,
+            at,
+            version,
+            null
+        );
+    }
+
+    private void signal(
+        UUID id,
+        UUID revision,
+        String kind,
+        Instant at,
+        long version,
+        UUID requestId
+    ) {
         jdbcClient
                 .sql(
                         """
-                        INSERT INTO evaluation_signal(signal_id,revision_id,kind,config_version,requested_at)
-                        VALUES (?,?,?,?,?) ON CONFLICT(signal_id) DO NOTHING
+                        INSERT INTO evaluation_signal(signal_id,revision_id,kind,config_version,requested_at,scan_request_id)
+                        VALUES (?,?,?,?,?,?) ON CONFLICT(signal_id) DO NOTHING
                         """)
                 .params(
                     id,
                     revision,
                     kind,
                     version,
-                    DemandRepository.time(at)
+                    DemandRepository.time(at),
+                    requestId
                 )
                 .update();
     }
@@ -309,7 +328,8 @@ public class EvaluationSignals {
                 revision,
                 scan.kind,
                 scan.at,
-                scan.version
+                scan.version,
+                scan.kind.equals("MANUAL") ? scan.id : null
             );
         jdbcClient
                 .sql(

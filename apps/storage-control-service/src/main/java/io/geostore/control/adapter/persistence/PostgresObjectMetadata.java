@@ -2,6 +2,8 @@ package io.geostore.control.adapter.persistence;
 
 import io.geostore.control.application.boundary.ObjectMetadata;
 
+import io.geostore.control.domain.model.BucketCapabilities;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.AccessDeniedException;
@@ -150,10 +152,8 @@ public class PostgresObjectMetadata implements ObjectMetadata {
                         )
                         .query(String.class)
                         .list();
-        if (roles.contains("BUCKET_ADMIN")
-                || (listing
-                        ? roles.contains("LIST")
-                        : roles.contains("READER") || roles.contains("EDITOR"))) {
+        var capabilities = BucketCapabilities.from(roles);
+        if (listing ? capabilities.listObjects() : capabilities.readObjects()) {
             return;
         }
         throw new AccessDeniedException("Missing bucket permission");

@@ -1,5 +1,8 @@
 package io.geostore.control.adapter.scheduling;
 
+import io.geostore.control.application.boundary.EvaluationRequests;
+import io.geostore.control.application.usecase.scheduling.GetEvaluationRequestUseCase;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -24,6 +27,7 @@ import java.util.UUID;
 public class SchedulerApi {
     private final SchedulingCatalog schedulingCatalog;
     private final EvaluationSignals evaluationSignals;
+    private final GetEvaluationRequestUseCase getEvaluationRequestUseCase;
     private final JdbcClient jdbcClient;
     private final ObjectMapper objectMapper;
     private final Set<String> policyClients;
@@ -31,6 +35,7 @@ public class SchedulerApi {
     public SchedulerApi(
         SchedulingCatalog schedulingCatalog,
         EvaluationSignals evaluationSignals,
+        GetEvaluationRequestUseCase getEvaluationRequestUseCase,
         JdbcClient jdbcClient,
         ObjectMapper objectMapper,
         @Value("${POLICY_CLIENT_IDS:00000000-0000-4000-8000-000000000103}")
@@ -38,6 +43,7 @@ public class SchedulerApi {
     ) {
         this.schedulingCatalog = schedulingCatalog;
         this.evaluationSignals = evaluationSignals;
+        this.getEvaluationRequestUseCase = getEvaluationRequestUseCase;
         this.jdbcClient = jdbcClient;
         this.objectMapper = objectMapper;
         this.policyClients = Set.copyOf(clients);
@@ -278,7 +284,7 @@ public class SchedulerApi {
 
     @PostMapping("/v1/evaluation-requests")
     @Transactional
-    public Map<String, Object> manual(
+    public EvaluationRequests.Page manual(
         @AuthenticationPrincipal Jwt jwt,
         @RequestBody Manual manual
     ) {
@@ -322,37 +328,37 @@ public class SchedulerApi {
             Instant.now(),
             evaluationSignals.version()
         );
-        return Map.of(
-            "requestId",
+        return result(
+            jwt,
             manual.requestId,
-            "status",
-            scanStatus(manual.requestId)
+            null
         );
     }
 
     @GetMapping("/v1/evaluation-requests/{id}")
-    Map<String, Object> scan(
+    EvaluationRequests.Page scan(
         @AuthenticationPrincipal Jwt jwt,
-        @PathVariable UUID id
+        @PathVariable UUID id,
+        @RequestParam(required = false) UUID after
     ) {
         admin(jwt);
-        return Map.of(
-            "requestId",
+        return result(
+            jwt,
             id,
-            "status",
-            scanStatus(id)
+            after
         );
     }
 
-    private String scanStatus(UUID id) {
-        return jdbcClient
-                .sql(
-                        "SELECT CASE WHEN complete THEN 'SCANNED' ELSE 'PENDING' END FROM"
-                                + " evaluation_scan WHERE request_id=?")
-                .param(id)
-                .query(String.class)
-                .optional()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    private EvaluationRequests.Page result(
+        Jwt jwt,
+        UUID id,
+        UUID after
+    ) {
+        return getEvaluationRequestUseCase.execute(
+            UUID.fromString(jwt.getSubject()),
+            id,
+            after
+        ).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
     private Configuration configuration() {

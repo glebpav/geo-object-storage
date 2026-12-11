@@ -2,6 +2,7 @@ package io.geostore.control.adapter.persistence.links;
 
 import io.geostore.control.adapter.persistence.CatalogRoutes;
 import io.geostore.control.application.boundary.links.LinkCatalog;
+import io.geostore.control.domain.model.BucketCapabilities;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -58,8 +59,7 @@ public class JdbcLinkCatalog implements LinkCatalog {
                             )
                             .query(String.class)
                             .list();
-            boolean canRead = roles.contains("READER") || roles.contains("EDITOR");
-            if (!roles.contains("BUCKET_ADMIN") && !(canRead && roles.contains("SHARE"))) {
+            if (!BucketCapabilities.from(roles).shareObjects()) {
                 throw new AccessDeniedException("Read and share permissions required");
             }
             generation =

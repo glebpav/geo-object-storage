@@ -30,6 +30,7 @@ public interface PolicyDemandSource {
     }
 
     Result facts(
+        UUID jobId,
         UUID revisionId,
         UUID classId
     );

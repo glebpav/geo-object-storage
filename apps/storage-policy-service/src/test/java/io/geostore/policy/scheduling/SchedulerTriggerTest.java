@@ -129,6 +129,7 @@ class SchedulerTriggerTest {
                     )
                 );
         assertThat(unknown.quietSeconds()).isZero();
+        assertThat(unknown.rates()).isNull();
         assertThat(unknown.reasons()).isEmpty();
         var gap =
                 assess.execute(
