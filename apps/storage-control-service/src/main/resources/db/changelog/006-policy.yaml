@@ -1,0 +1,36 @@
+databaseChangeLog:
+  - changeSet:
+      id: 006-policy-evaluation
+      author: geo-object-storage
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE evaluation_job ADD COLUMN completed_at timestamptz;
+              CREATE TABLE evaluation_snapshot (
+                job_id uuid PRIMARY KEY REFERENCES evaluation_job, snapshot_id uuid UNIQUE NOT NULL,
+                catalog_revision bigint NOT NULL, input jsonb NOT NULL);
+              CREATE TABLE policy_plan (
+                id uuid PRIMARY KEY, job_id uuid UNIQUE NOT NULL REFERENCES evaluation_job,
+                revision_id uuid NOT NULL REFERENCES object_revision, targets jsonb NOT NULL,
+                demand_source text NOT NULL, reason text NOT NULL, remaining_deficit integer NOT NULL,
+                cost double precision, state text NOT NULL);
+              CREATE TABLE policy_step (
+                id uuid PRIMARY KEY, plan_id uuid NOT NULL REFERENCES policy_plan, kind text NOT NULL,
+                target_region text NOT NULL REFERENCES region, source_representation_id uuid REFERENCES object_representation,
+                target_profile text NOT NULL, state text NOT NULL, last_sent_at timestamptz);
+              CREATE INDEX runnable_steps ON policy_step(state,last_sent_at);
+              CREATE TABLE class_demand_hour (
+                class_id uuid REFERENCES storage_class,region_id text REFERENCES region,reads bigint NOT NULL,
+                object_hours double precision NOT NULL,PRIMARY KEY(class_id,region_id));
+              CREATE TABLE class_demand_profile (
+                class_id uuid REFERENCES storage_class,region_id text REFERENCES region,reads_per_hour double precision NOT NULL,
+                PRIMARY KEY(class_id,region_id));
+              CREATE TABLE model_region_input (
+                region_id text PRIMARY KEY, free_bytes bigint NOT NULL,storage_price double precision NOT NULL,
+                availability double precision NOT NULL,cpu_price double precision NOT NULL);
+              CREATE TABLE model_link (
+                source text NOT NULL,destination text NOT NULL,latency_ms double precision NOT NULL,
+                transfer_price double precision NOT NULL,PRIMARY KEY(source,destination));
+              INSERT INTO model_region_input SELECT r,100000000000,0.02,0.99,1 FROM unnest(ARRAY['A','B','C']) r;
+              INSERT INTO model_link VALUES ('A','B',40,0.015),('B','A',40,0.015),('A','C',80,0.02),
+                ('C','A',80,0.02),('B','C',60,0.017),('C','B',60,0.017);

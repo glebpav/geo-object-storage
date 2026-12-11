@@ -20,15 +20,18 @@ public class PostgresPublications implements ObjectPublications {
             WHERE owner_id=? AND client_operation_id=?
             """;
     private final JdbcClient jdbcClient;
+    private final PolicyInputs policyInputs;
     private final CatalogRoutes catalogRoutes;
     private final CatalogOutbox catalogOutbox;
 
     public PostgresPublications(
             JdbcClient jdbcClient,
+            PolicyInputs policyInputs,
             CatalogRoutes catalogRoutes,
             CatalogOutbox catalogOutbox
     ) {
         this.jdbcClient = jdbcClient;
+        this.policyInputs = policyInputs;
         this.catalogRoutes = catalogRoutes;
         this.catalogOutbox = catalogOutbox;
     }
@@ -92,11 +95,12 @@ public class PostgresPublications implements ObjectPublications {
                 UPDATE catalog_operation SET status='SUCCEEDED',result_revision_id=?,representation_id=? WHERE id=?
                 """).params(revision, copy.representationId(), internalId).update();
         UUID jobId = UUID.randomUUID();
+        long configVersion = policyInputs.configVersion();
         int queued = jdbcClient.sql("""
-                INSERT INTO evaluation_job
-                SELECT ?,?,?,version,1,'FIRST_PUBLICATION','QUEUED',now() FROM storage_class_version
+                INSERT INTO evaluation_job(job_id,revision_id,class_id,class_version,config_version,cause,state,requested_at)
+                SELECT ?,?,?,version,?,'FIRST_PUBLICATION','QUEUED',now() FROM storage_class_version
                 WHERE class_id=? AND is_current
-                """).params(jobId, revision, head.storageClass(), head.storageClass()).update();
+                """).params(jobId, revision, head.storageClass(), configVersion, head.storageClass()).update();
         if (queued != 1) {
             throw new IllegalStateException("No active storage class version");
         }
@@ -104,7 +108,7 @@ public class PostgresPublications implements ObjectPublications {
         catalogOutbox.enqueue("catalog.events", copy.bucketId() + "/" + copy.key(), route);
         catalogOutbox.enqueue("model.jobs", jobId.toString(), Map.of(
                 "jobId", jobId, "revisionId", revision, "bucketId", copy.bucketId(), "key", copy.key(),
-                "configVersion", 1, "cause", "FIRST_PUBLICATION"
+                "configVersion", configVersion, "cause", "FIRST_PUBLICATION"
         ));
         return status(copy.ownerId(), copy.operationId()).orElseThrow();
     }
