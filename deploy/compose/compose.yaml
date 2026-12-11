@@ -73,6 +73,7 @@ services:
       SPRING_DATASOURCE_URL: "jdbc:postgresql://identity-db:5432/identity"
       IDENTITY_CONSOLE_ORIGIN: "https://localhost:18448"
       IDENTITY_SIGNING_KEY_FILE: "/run/secrets/signing-key.pem"
+      IDENTITY_VERIFICATION_KEYS_DIR: "/run/identity-verification-keys"
       IDENTITY_CLIENTS_FILE: "/run/secrets/clients.tsv"
       IDENTITY_ADMIN_PASSWORD_FILE: "/run/secrets/admin-password"
     volumes:
@@ -80,6 +81,7 @@ services:
       - ./.local/transport/identity.key:/run/tls/service.key:ro
       - ./.local/identity-db-app:/run/config/spring.datasource.password:ro
       - ./.local/signing-key.pem:/run/secrets/signing-key.pem:ro
+      - ./.local/identity-verification-keys:/run/identity-verification-keys:ro
       - ./.local/identity-clients.tsv:/run/secrets/clients.tsv:ro
       - ./.local/admin-password:/run/secrets/admin-password:ro
     depends_on:

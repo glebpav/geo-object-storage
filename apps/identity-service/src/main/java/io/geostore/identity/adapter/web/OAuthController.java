@@ -1,7 +1,6 @@
 package io.geostore.identity.adapter.web;
 
 import com.nimbusds.jose.jwk.JWKSet;
-import com.nimbusds.jose.jwk.RSAKey;
 
 import io.geostore.identity.application.usecase.ExchangeTokenUseCase;
 import io.geostore.identity.application.usecase.IssueAuthorizationCodeUseCase;
@@ -30,18 +29,18 @@ import java.util.UUID;
 public class OAuthController {
     private final IssueAuthorizationCodeUseCase issueAuthorizationCodeUseCase;
     private final ExchangeTokenUseCase exchangeTokenUseCase;
-    private final RSAKey rsaKey;
+    private final JWKSet jwkSet;
     private final IdentitySettings identitySettings;
 
     public OAuthController(
         IssueAuthorizationCodeUseCase issueAuthorizationCodeUseCase,
         ExchangeTokenUseCase exchangeTokenUseCase,
-        RSAKey rsaKey,
+        JWKSet jwkSet,
         IdentitySettings identitySettings
     ) {
         this.issueAuthorizationCodeUseCase = issueAuthorizationCodeUseCase;
         this.exchangeTokenUseCase = exchangeTokenUseCase;
-        this.rsaKey = rsaKey;
+        this.jwkSet = jwkSet;
         this.identitySettings = identitySettings;
     }
 
@@ -77,7 +76,7 @@ public class OAuthController {
 
     @GetMapping("/oauth2/jwks")
     public Map<String, Object> jwks() {
-        return new JWKSet(rsaKey.toPublicJWK()).toJSONObject();
+        return jwkSet.toJSONObject();
     }
 
     @GetMapping("/oauth2/authorize")

@@ -17,6 +17,8 @@ for role in control identity regional-a regional-b regional-c; do
 done
 secret replication-password
 secret admin-password
+mkdir -p identity-verification-keys
+chmod 755 identity-verification-keys
 [ -f signing-key.pem ] || openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out signing-key.pem
 [ -f link-signing.pem ] || openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out link-signing.pem
 if [ ! -f tls.pem ]; then

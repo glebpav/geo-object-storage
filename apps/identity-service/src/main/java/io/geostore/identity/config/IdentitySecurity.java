@@ -1,6 +1,9 @@
 package io.geostore.identity.config;
 
-import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.JOSEObjectType;
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
+import com.nimbusds.jose.proc.DefaultJOSEObjectTypeVerifier;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -58,15 +61,16 @@ public class IdentitySecurity {
 
     @Bean
     JwtDecoder jwtDecoder(
-        RSAKey rsaKey,
+        JWKSet jwkSet,
         IdentitySettings identitySettings,
         Clock clock
-    )
-            throws Exception {
+    ) {
         var decoder =
-                NimbusJwtDecoder.withPublicKey(rsaKey.toRSAPublicKey())
-                        .signatureAlgorithm(SignatureAlgorithm.RS256)
-                        .validateType(false)
+                NimbusJwtDecoder.withJwkSource(new ImmutableJWKSet<>(jwkSet))
+                        .jwsAlgorithm(SignatureAlgorithm.RS256)
+                        .jwtProcessorCustomizer(processor -> processor.setJWSTypeVerifier(
+                            new DefaultJOSEObjectTypeVerifier<>(new JOSEObjectType("at+jwt"))
+                        ))
                         .build();
         decoder.setJwtValidator(
                 JwtValidators.createAtJwtValidator()
