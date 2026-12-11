@@ -2,11 +2,11 @@ package io.geostore.control.application.usecase.links;
 
 import io.geostore.control.application.boundary.links.*;
 import io.geostore.control.domain.model.links.DownloadGrant;
+import io.geostore.control.domain.model.links.DownloadLinkRejected.Reason;
+import io.geostore.control.domain.model.links.DownloadLinkRejected;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
 import java.time.Instant;
@@ -15,7 +15,11 @@ import java.util.UUID;
 
 @Service
 public class IssueLinkUseCase {
-    public record Issued(URI url, Instant expiresAt, UUID revisionId) {}
+    public record Issued(
+            URI url,
+            Instant expiresAt,
+            UUID revisionId
+    ) {}
 
     private final LinkCatalog linkCatalog;
     private final LinkSigner linkSigner;
@@ -44,8 +48,8 @@ public class IssueLinkUseCase {
         long ttlSeconds
     ) {
         if (ttlSeconds < 1 || ttlSeconds > maxTtl) {
-            throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
+            throw new DownloadLinkRejected(
+                Reason.INVALID_LIFETIME,
                 "Link lifetime outside configured bounds"
             );
         }

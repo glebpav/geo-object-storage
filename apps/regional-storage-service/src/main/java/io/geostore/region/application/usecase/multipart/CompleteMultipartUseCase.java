@@ -3,10 +3,10 @@ package io.geostore.region.application.usecase.multipart;
 import io.geostore.region.application.boundary.*;
 import io.geostore.region.application.usecase.upload.PublishVerifiedUploadUseCase;
 import io.geostore.region.domain.model.*;
+import io.geostore.region.domain.model.UploadRejected.Reason;
+import io.geostore.region.domain.model.UploadRejected;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.io.*;
 import java.security.*;
@@ -39,8 +39,8 @@ public class CompleteMultipartUseCase {
                     if ("ACTIVE".equals(session.state())) {
                         if (multipartSessions.parts(session.id()).size()
                                 != session.manifest().count()) {
-                            throw new ResponseStatusException(
-                                HttpStatus.CONFLICT,
+                            throw new UploadRejected(
+                                Reason.SESSION_CONFLICT,
                                 "Missing multipart parts"
                             );
                         }
@@ -58,8 +58,8 @@ public class CompleteMultipartUseCase {
             this::assemble
         );
         if (verified == null) {
-            throw new ResponseStatusException(
-                HttpStatus.UNPROCESSABLE_ENTITY,
+            throw new UploadRejected(
+                Reason.ASSEMBLED_CHECKSUM_MISMATCH,
                 "Assembled checksum mismatch"
             );
         }
@@ -83,8 +83,8 @@ public class CompleteMultipartUseCase {
             return session.verified();
         }
         if (!"ASSEMBLING".equals(session.state())) {
-            throw new ResponseStatusException(
-                HttpStatus.CONFLICT,
+            throw new UploadRejected(
+                Reason.SESSION_CONFLICT,
                 "Upload cannot be completed"
             );
         }

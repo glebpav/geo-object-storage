@@ -28,3 +28,5 @@ tasks.test {
 tasks.bootJar {
     archiveFileName.set("app.jar")
 }
+
+apply(from = rootProject.file("gradle/source-rules.gradle.kts"))

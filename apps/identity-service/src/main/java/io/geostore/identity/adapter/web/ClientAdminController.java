@@ -1,7 +1,8 @@
 package io.geostore.identity.adapter.web;
 
 import io.geostore.identity.application.boundary.ClientRegistry;
-import io.geostore.identity.application.boundary.GrantRepository;
+import io.geostore.identity.application.usecase.ListClientAccountsUseCase;
+import io.geostore.identity.application.usecase.CanAdministerClientsUseCase;
 import io.geostore.identity.application.usecase.ChangeCredentialUseCase;
 import io.geostore.identity.application.usecase.IssueClientCredentialUseCase;
 import io.geostore.identity.application.usecase.RegisterClientUseCase;
@@ -23,23 +24,23 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/v1/clients")
 public class ClientAdminController {
-    private final ClientRegistry clientRegistry;
-    private final GrantRepository grantRepository;
+    private final ListClientAccountsUseCase listClientAccountsUseCase;
+    private final CanAdministerClientsUseCase canAdministerClientsUseCase;
     private final RegisterClientUseCase registerClientUseCase;
     private final ChangeCredentialUseCase changeCredentialUseCase;
     private final IssueClientCredentialUseCase issueClientCredentialUseCase;
     private final IdentitySettings identitySettings;
 
     public ClientAdminController(
-        ClientRegistry clientRegistry,
-        GrantRepository grantRepository,
+        ListClientAccountsUseCase listClientAccountsUseCase,
+        CanAdministerClientsUseCase canAdministerClientsUseCase,
         RegisterClientUseCase registerClientUseCase,
         ChangeCredentialUseCase changeCredentialUseCase,
         IssueClientCredentialUseCase issueClientCredentialUseCase,
         IdentitySettings identitySettings
     ) {
-        this.clientRegistry = clientRegistry;
-        this.grantRepository = grantRepository;
+        this.listClientAccountsUseCase = listClientAccountsUseCase;
+        this.canAdministerClientsUseCase = canAdministerClientsUseCase;
         this.registerClientUseCase = registerClientUseCase;
         this.changeCredentialUseCase = changeCredentialUseCase;
         this.identitySettings = identitySettings;
@@ -51,7 +52,7 @@ public class ClientAdminController {
     @GetMapping
     public Accounts list(@AuthenticationPrincipal Jwt jwt) {
         authorize(jwt);
-        return new Accounts(clientRegistry.accounts());
+        return new Accounts(listClientAccountsUseCase.execute());
     }
 
     @PostMapping
@@ -116,12 +117,11 @@ public class ClientAdminController {
     }
 
     private void authorize(Jwt jwt) {
-        var subject = UUID.fromString(jwt.getSubject());
-        if (subject.equals(identitySettings.adminId())) return;
-        var client = grantRepository.findClient(UUID.fromString(jwt.getClaimAsString("client_id")));
-        if (client.isEmpty()
-                || !subject.equals(client.get().subject())
-                || !"geo-identity".equals(client.get().audience())) {
+        if (!canAdministerClientsUseCase.execute(
+                UUID.fromString(jwt.getSubject()),
+                identitySettings.adminId(),
+                jwt.getClaimAsString("client_id")
+        )) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
     }

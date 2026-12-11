@@ -1,5 +1,7 @@
 package io.geostore.control.adapter.scheduling;
 
+import io.geostore.control.application.boundary.EvaluationDecisions;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -18,7 +20,7 @@ import java.util.Set;
 import java.util.UUID;
 
 @Repository
-public class SchedulingCatalog {
+public class SchedulingCatalog implements EvaluationDecisions {
     private final JdbcClient jdbcClient;
     private final ObjectMapper objectMapper;
     private final EvaluationSignals evaluationSignals;
@@ -48,8 +50,7 @@ public class SchedulingCatalog {
             JsonNode settings,
             String snapshot) {}
 
-    public record Envelope(UUID signalId, JsonNode settings, JsonNode signal) {}
-
+    @Override
     @Transactional
     public List<Envelope> pending() {
         evaluationSignals.advance();
@@ -152,10 +153,20 @@ public class SchedulingCatalog {
 
     private static ObjectNode initialProgress(ObjectNode signal) {
         // Replay old frozen inputs with the same initial counters as a freshly published revision.
-        for (String counter : List.of("intensityStreak", "geographyStreak", "quietSeconds")) {
-            if (!signal.hasNonNull(counter)) signal.put(counter, 0);
+        for (String counter : List.of(
+            "intensityStreak",
+            "geographyStreak",
+            "quietSeconds"
+        )) {
+            if (!signal.hasNonNull(counter)) signal.put(
+                counter,
+                0
+            );
         }
-        if (!signal.hasNonNull("notifiedIdle")) signal.put("notifiedIdle", false);
+        if (!signal.hasNonNull("notifiedIdle")) signal.put(
+            "notifiedIdle",
+            false
+        );
         return signal;
     }
 
@@ -279,6 +290,7 @@ public class SchedulingCatalog {
 
     private record Baseline(Instant at, JsonNode rates) {}
 
+    @Override
     @Transactional
     public void apply(
         UUID signalId,

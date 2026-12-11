@@ -3,10 +3,10 @@ package io.geostore.region.application.usecase.probe;
 import io.geostore.region.application.boundary.AccessRules;
 import io.geostore.region.application.boundary.ObjectStore;
 import io.geostore.region.application.boundary.ProbeCleanup;
+import io.geostore.region.domain.model.UploadRejected.Reason;
+import io.geostore.region.domain.model.UploadRejected;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -46,16 +46,22 @@ public class MeasureUploadUseCase {
             AccessRules.Action.WRITE
         );
         if (length > MAX_BYTES) {
-            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE);
+            throw new UploadRejected(
+                Reason.PROBE_TOO_LARGE,
+                "Probe exceeds the maximum size"
+            );
         }
         int limit = length < 0 ? MAX_BYTES : (int) length;
         byte[] data = body.readNBytes(limit + 1);
         if (data.length > MAX_BYTES) {
-            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE);
+            throw new UploadRejected(
+                Reason.PROBE_TOO_LARGE,
+                "Probe exceeds the maximum size"
+            );
         }
         if (length >= 0 && data.length != length) {
-            throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
+            throw new UploadRejected(
+                Reason.PROBE_LENGTH_MISMATCH,
                 "Probe length mismatch"
             );
         }

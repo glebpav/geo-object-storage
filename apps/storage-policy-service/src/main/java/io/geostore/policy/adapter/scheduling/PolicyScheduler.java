@@ -25,7 +25,7 @@ public class PolicyScheduler {
     private static final Logger LOG = LoggerFactory.getLogger(PolicyScheduler.class);
     private final AssessEvaluationTriggerUseCase assessEvaluationTriggerUseCase;
     private final PolicyAccessToken policyAccessToken;
-    private final RestClient controlClient;
+    private final RestClient restClient;
     private final ScheduledExecutorService renewals =
             Executors.newSingleThreadScheduledExecutor(
                     Thread.ofPlatform().daemon().name("policy-budget-renewal").factory());
@@ -33,11 +33,11 @@ public class PolicyScheduler {
     public PolicyScheduler(
         AssessEvaluationTriggerUseCase assessEvaluationTriggerUseCase,
         PolicyAccessToken policyAccessToken,
-        RestClient controlClient
+        RestClient restClient
     ) {
         this.assessEvaluationTriggerUseCase = assessEvaluationTriggerUseCase;
         this.policyAccessToken = policyAccessToken;
-        this.controlClient = controlClient;
+        this.restClient = restClient;
     }
 
     private record Envelope(UUID signalId, Settings settings, Signal signal) {}
@@ -48,7 +48,7 @@ public class PolicyScheduler {
             var pending =
                     authorized(
                             token ->
-                                    controlClient
+                                    restClient
                                             .get()
                                             .uri("/internal/v1/evaluation-signals")
                                             .headers(h -> h.setBearerAuth(token))
@@ -64,7 +64,7 @@ public class PolicyScheduler {
                 );
                 authorized(
                         token ->
-                                controlClient
+                                restClient
                                         .post()
                                         .uri(
                                             "/internal/v1/evaluation-signals/{id}/decision",
@@ -117,7 +117,7 @@ public class PolicyScheduler {
             try {
                 authorized(
                         token ->
-                                controlClient
+                                restClient
                                         .delete()
                                         .uri(
                                             "/internal/v1/evaluation-slots/{id}",
@@ -141,7 +141,7 @@ public class PolicyScheduler {
     ) {
         authorized(
                 token ->
-                        controlClient
+                        restClient
                                 .put()
                                 .uri(
                                     "/internal/v1/evaluation-slots/{id}?jobId={job}",

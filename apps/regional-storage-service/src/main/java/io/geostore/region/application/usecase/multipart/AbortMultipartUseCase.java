@@ -2,10 +2,10 @@ package io.geostore.region.application.usecase.multipart;
 
 import io.geostore.region.application.boundary.*;
 import io.geostore.region.domain.model.MultipartSession;
+import io.geostore.region.domain.model.UploadRejected.Reason;
+import io.geostore.region.domain.model.UploadRejected;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AbortMultipartUseCase {
@@ -38,8 +38,8 @@ public class AbortMultipartUseCase {
                             return null;
                         }
                         default ->
-                                throw new ResponseStatusException(
-                                    HttpStatus.CONFLICT,
+                                throw new UploadRejected(
+                                    Reason.SESSION_CONFLICT,
                                     "Assembly or publication has started"
                                 );
                     }

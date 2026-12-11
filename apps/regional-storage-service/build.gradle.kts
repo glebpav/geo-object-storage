@@ -52,3 +52,5 @@ tasks.register<Sync>("stageProbeClasspath") {
     from(probes.output) { into("classes") }
     from(configurations[probes.runtimeClasspathConfigurationName]) { into("lib") }
 }
+
+apply(from = rootProject.file("gradle/source-rules.gradle.kts"))

@@ -7,7 +7,10 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface EvaluationCatalog {
-    record Snapshot(UUID snapshotId, RevisionPolicyInput input) {
+    record Snapshot(
+        UUID snapshotId,
+        RevisionPolicyInput input
+    ) {
         public Snapshot {
             java.util.Objects.requireNonNull(snapshotId);
             java.util.Objects.requireNonNull(input);

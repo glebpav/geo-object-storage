@@ -14,18 +14,21 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/v1/admin")
 class ConsoleConfigurationController {
-    private final ConsoleConfiguration consoleConfiguration;
+    private final GetRoutingConfigurationUseCase getRoutingConfigurationUseCase;
+    private final ListManagedStorageClassesUseCase listManagedStorageClassesUseCase;
     private final SaveStorageClassUseCase saveStorageClassUseCase;
     private final ArchiveStorageClassUseCase archiveStorageClassUseCase;
     private final SaveRoutingUseCase saveRoutingUseCase;
 
     ConsoleConfigurationController(
-        ConsoleConfiguration consoleConfiguration,
+        GetRoutingConfigurationUseCase getRoutingConfigurationUseCase,
+        ListManagedStorageClassesUseCase listManagedStorageClassesUseCase,
         SaveStorageClassUseCase saveStorageClassUseCase,
         ArchiveStorageClassUseCase archiveStorageClassUseCase,
         SaveRoutingUseCase saveRoutingUseCase
     ) {
-        this.consoleConfiguration = consoleConfiguration;
+        this.getRoutingConfigurationUseCase = getRoutingConfigurationUseCase;
+        this.listManagedStorageClassesUseCase = listManagedStorageClassesUseCase;
         this.saveStorageClassUseCase = saveStorageClassUseCase;
         this.archiveStorageClassUseCase = archiveStorageClassUseCase;
         this.saveRoutingUseCase = saveRoutingUseCase;
@@ -35,7 +38,7 @@ class ConsoleConfigurationController {
 
     @GetMapping("/routing")
     ConsoleConfiguration.Routing routing(@AuthenticationPrincipal Jwt jwt) {
-        return consoleConfiguration.routing(UUID.fromString(jwt.getSubject()));
+        return getRoutingConfigurationUseCase.execute(UUID.fromString(jwt.getSubject()));
     }
 
     @PutMapping("/routing")
@@ -51,7 +54,7 @@ class ConsoleConfigurationController {
 
     @GetMapping("/storage-classes")
     Items<ConsoleConfiguration.ClassSpec> classes(@AuthenticationPrincipal Jwt jwt) {
-        return new Items<>(consoleConfiguration.classes(UUID.fromString(jwt.getSubject())));
+        return new Items<>(listManagedStorageClassesUseCase.execute(UUID.fromString(jwt.getSubject())));
     }
 
     @PostMapping("/storage-classes")

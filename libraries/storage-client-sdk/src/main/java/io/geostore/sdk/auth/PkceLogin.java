@@ -18,14 +18,14 @@ public final class PkceLogin {
     private final String state = randomValue();
     private final URI redirectUri;
     private final URI authorizationUri;
-    private final OAuthSession session;
+    private final OAuthSession oauthSession;
     private boolean completed;
 
     PkceLogin(
         URI issuer,
         String clientId,
         URI redirectUri,
-        OAuthSession session
+        OAuthSession oauthSession
     ) {
         boolean loopback =
                 ("127.0.0.1".equals(redirectUri.getHost()) || "[::1]".equals(redirectUri.getHost()))
@@ -37,7 +37,7 @@ public final class PkceLogin {
                 || redirectUri.getRawUserInfo() != null) {
             throw new IllegalArgumentException("Invalid registered redirect URI");
         }
-        this.session = session;
+        this.oauthSession = oauthSession;
         this.redirectUri = redirectUri;
         String query =
                 OAuthSession.form(
@@ -99,7 +99,7 @@ public final class PkceLogin {
             throw new IOException("Login did not return an authorized code");
         }
         completed = true;
-        session.exchange(
+        oauthSession.exchange(
                 Map.of(
                     "grant_type",
                     "authorization_code",

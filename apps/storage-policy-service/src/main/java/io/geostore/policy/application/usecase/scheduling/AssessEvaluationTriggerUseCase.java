@@ -66,7 +66,11 @@ public final class AssessEvaluationTriggerUseCase {
     }
 
     /** Missing coverage is represented explicitly even when some origins reported reads. */
-    public record Window(Instant start, boolean complete, Map<String, Long> reads) {
+    public record Window(
+        Instant start,
+        boolean complete,
+        Map<String, Long> reads
+    ) {
         public Window {
             reads = Map.copyOf(reads);
             if (reads.values().stream().anyMatch(n -> n < 0)) {

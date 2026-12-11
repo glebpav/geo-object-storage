@@ -13,7 +13,10 @@ public class DeletionEvaluator {
     private final CostFunction costFunction;
     private final CandidateStateGenerator candidateStateGenerator;
 
-    public DeletionEvaluator(CostFunction costFunction, CandidateStateGenerator candidateStateGenerator) {
+    public DeletionEvaluator(
+        CostFunction costFunction,
+        CandidateStateGenerator candidateStateGenerator
+    ) {
         this.costFunction = costFunction;
         this.candidateStateGenerator = candidateStateGenerator;
     }
@@ -27,12 +30,27 @@ public class DeletionEvaluator {
             return Optional.empty();
         }
 
-        ObjectState normalizedCurrent = candidateStateGenerator.withRouting(scenario, objectClass, currentState);
-        CostBreakdown currentCost = costFunction.evaluate(scenario, objectClass, normalizedCurrent, normalizedCurrent);
+        ObjectState normalizedCurrent = candidateStateGenerator.withRouting(
+            scenario,
+            objectClass,
+            currentState
+        );
+        CostBreakdown currentCost = costFunction.evaluate(
+            scenario,
+            objectClass,
+            normalizedCurrent,
+            normalizedCurrent
+        );
 
         return normalizedCurrent.placedRegions().stream()
                 .filter(regionCode -> normalizedCurrent.placedRegions().size() - 1 >= objectClass.minReplicas())
-                .map(regionCode -> evaluateDeletion(scenario, objectClass, normalizedCurrent, currentCost, regionCode))
+                .map(regionCode -> evaluateDeletion(
+                    scenario,
+                    objectClass,
+                    normalizedCurrent,
+                    currentCost,
+                    regionCode
+                ))
                 .filter(result -> result.state().costBreakdown().riskAdjustedLatencyMs() <= objectClass.latencySlaMs())
                 .filter(result -> result.deltaCost() < -scenario.modelParameters().deleteReplicaThreshold())
                 .min(Comparator.comparingDouble(EvaluationResult::deltaCost));
@@ -45,9 +63,22 @@ public class DeletionEvaluator {
             CostBreakdown currentCost,
             String regionCode
     ) {
-        CandidateState candidate = candidateStateGenerator.deleteRegionCandidate(scenario, objectClass, currentState, regionCode);
-        CostBreakdown candidateCost = costFunction.evaluate(scenario, objectClass, candidate.state(), currentState);
-        ObjectState evaluatedState = stateWithCost(candidate.state(), candidateCost);
+        CandidateState candidate = candidateStateGenerator.deleteRegionCandidate(
+            scenario,
+            objectClass,
+            currentState,
+            regionCode
+        );
+        CostBreakdown candidateCost = costFunction.evaluate(
+            scenario,
+            objectClass,
+            candidate.state(),
+            currentState
+        );
+        ObjectState evaluatedState = stateWithCost(
+            candidate.state(),
+            candidateCost
+        );
         double delta = candidateCost.totalCost() - currentCost.totalCost();
         return new EvaluationResult(
                 evaluatedState,
@@ -60,7 +91,10 @@ public class DeletionEvaluator {
         );
     }
 
-    private ObjectState stateWithCost(ObjectState state, CostBreakdown costBreakdown) {
+    private ObjectState stateWithCost(
+        ObjectState state,
+        CostBreakdown costBreakdown
+    ) {
         return new ObjectState(
                 state.placedRegions(),
                 state.routeByRequestRegion(),

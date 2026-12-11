@@ -16,14 +16,14 @@ import java.util.UUID;
 import java.util.function.Function;
 
 public final class HttpEvaluationCatalog implements EvaluationCatalog {
-    private final RestClient controlRestClient;
+    private final RestClient restClient;
     private final PolicyAccessToken policyAccessToken;
 
     public HttpEvaluationCatalog(
-        RestClient controlRestClient,
+        RestClient restClient,
         PolicyAccessToken policyAccessToken
     ) {
-        this.controlRestClient = controlRestClient;
+        this.restClient = restClient;
         this.policyAccessToken = policyAccessToken;
     }
 
@@ -32,7 +32,7 @@ public final class HttpEvaluationCatalog implements EvaluationCatalog {
         var response =
                 authenticated(
                         token ->
-                                controlRestClient
+                                restClient
                                         .get()
                                         .uri(
                                             "/internal/v1/evaluations/{id}/input",
@@ -68,7 +68,7 @@ public final class HttpEvaluationCatalog implements EvaluationCatalog {
         var response =
                 authenticated(
                         token ->
-                                controlRestClient
+                                restClient
                                         .post()
                                         .uri(
                                             "/internal/v1/evaluations/{id}/result",

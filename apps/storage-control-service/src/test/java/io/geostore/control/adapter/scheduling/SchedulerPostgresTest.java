@@ -1,8 +1,12 @@
 package io.geostore.control.adapter.scheduling;
 
+import io.geostore.control.application.boundary.ReadObservations;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.geostore.control.adapter.persistence.CatalogOutbox;
+import io.geostore.control.application.boundary.ReplicaLosses;
+import io.geostore.control.application.usecase.scheduling.ReportReplicaLossUseCase;
 
 import liquibase.integration.spring.SpringLiquibase;
 
@@ -169,7 +173,7 @@ class SchedulerPostgresTest {
             var start = ended.minusSeconds(7200);
             var readId = UUID.randomUUID();
             var origin =
-                    new DemandTelemetry.Event(
+                    new ReadObservations.Event(
                         revision,
                         owner,
                         readId,
@@ -178,7 +182,7 @@ class SchedulerPostgresTest {
                         null
                     );
             var served =
-                    new DemandTelemetry.Event(
+                    new ReadObservations.Event(
                         revision,
                         owner,
                         readId,
@@ -188,7 +192,7 @@ class SchedulerPostgresTest {
                     );
             demand.ingest(
                 "B",
-                new DemandTelemetry.Batch(
+                new ReadObservations.Batch(
                     start,
                     ended,
                     List.of(served)
@@ -201,7 +205,7 @@ class SchedulerPostgresTest {
             ).complete()).isFalse();
             demand.ingest(
                 "A",
-                new DemandTelemetry.Batch(
+                new ReadObservations.Batch(
                     start,
                     ended,
                     List.of(origin)
@@ -209,7 +213,7 @@ class SchedulerPostgresTest {
             );
             demand.ingest(
                 "B",
-                new DemandTelemetry.Batch(
+                new ReadObservations.Batch(
                     start,
                     ended,
                     List.of(served)
@@ -243,7 +247,7 @@ class SchedulerPostgresTest {
                     )
                     .update();
             var routes = new io.geostore.control.adapter.persistence.CatalogRoutes(sql);
-            var loss = new ReplicaLossCatalog(
+            var jdbcReplicaLosses = new JdbcReplicaLosses(
                 sql,
                 routes,
                 new CatalogOutbox(
@@ -252,7 +256,8 @@ class SchedulerPostgresTest {
                 ),
                 signals
             );
-            var browser = new DemandTelemetry.Event(
+            var reportReplicaLossUseCase = new ReportReplicaLossUseCase(jdbcReplicaLosses);
+            var browser = new ReadObservations.Event(
                     revision,
                     new UUID(0L, 0L),
                     UUID.randomUUID(),
@@ -260,7 +265,7 @@ class SchedulerPostgresTest {
                     ended.minusSeconds(10),
                     "A"
             );
-            var browserBatch = new DemandTelemetry.Batch(
+            var browserBatch = new ReadObservations.Batch(
                     start,
                     ended,
                     List.of(browser)
@@ -269,7 +274,7 @@ class SchedulerPostgresTest {
             demand.ingest("B", browserBatch);
             assertThat(demand.reads(revision, start, ended)).containsExactlyEntriesOf(Map.of("A", 2L));
             var evidence =
-                    new ReplicaLossApi.Evidence(
+                    new ReplicaLosses.Evidence(
                         revision,
                         "physical",
                         "MISSING_KEY",
@@ -279,7 +284,7 @@ class SchedulerPostgresTest {
             org.assertj.core.api.Assertions.assertThatThrownBy(
                             () ->
                                     transactions.executeWithoutResult(
-                                            st -> loss.accept(
+                                            st -> reportReplicaLossUseCase.execute(
                                                 "B",
                                                 replica,
                                                 evidence
@@ -290,12 +295,12 @@ class SchedulerPostgresTest {
                 "key",
                 null
             ).replicas()).hasSize(1);
-            transactions.executeWithoutResult(st -> loss.accept(
+            transactions.executeWithoutResult(st -> reportReplicaLossUseCase.execute(
                 "A",
                 replica,
                 evidence
             ));
-            transactions.executeWithoutResult(st -> loss.accept(
+            transactions.executeWithoutResult(st -> reportReplicaLossUseCase.execute(
                 "A",
                 replica,
                 evidence

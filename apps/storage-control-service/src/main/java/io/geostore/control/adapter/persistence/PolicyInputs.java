@@ -51,18 +51,18 @@ public class PolicyInputs {
     record Rate(String region, double rate) {}
 
     private final JdbcClient jdbcClient;
-    private final ObjectProvider<PolicyDemandSource> demandSource;
+    private final ObjectProvider<PolicyDemandSource> objectProvider;
 
     public PolicyInputs(
         JdbcClient jdbcClient,
-        ObjectProvider<PolicyDemandSource> demandSource
+        ObjectProvider<PolicyDemandSource> objectProvider
     ) {
         this.jdbcClient = jdbcClient;
-        this.demandSource = demandSource;
+        this.objectProvider = objectProvider;
     }
 
     public long configVersion() {
-        var provider = demandSource.getIfAvailable();
+        var provider = objectProvider.getIfAvailable();
         return provider == null ? 1 : provider.configVersion();
     }
 
@@ -138,7 +138,7 @@ public class PolicyInputs {
                         .param(context.classId())
                         .query(History.class)
                         .list();
-        var provider = demandSource.getIfAvailable();
+        var provider = objectProvider.getIfAvailable();
         if (provider != null) {
             var facts = provider.facts(
                 jobId,

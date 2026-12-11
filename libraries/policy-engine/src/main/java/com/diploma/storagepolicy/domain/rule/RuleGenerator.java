@@ -21,7 +21,10 @@ public class RuleGenerator {
             ObjectState recommendedState
     ) {
         List<PolicyRule> rules = new ArrayList<>();
-        double expectedGain = expectedGain(currentState, recommendedState);
+        double expectedGain = expectedGain(
+            currentState,
+            recommendedState
+        );
 
         Set<String> currentRegions = new LinkedHashSet<>(currentState.placedRegions());
         Set<String> recommendedRegions = new LinkedHashSet<>(recommendedState.placedRegions());
@@ -54,7 +57,10 @@ public class RuleGenerator {
             }
         }
 
-        if (!sameCompression(currentState.compressionProfileCode(), recommendedState.compressionProfileCode())) {
+        if (!sameCompression(
+            currentState.compressionProfileCode(),
+            recommendedState.compressionProfileCode()
+        )) {
             rules.add(new PolicyRule(
                     RuleAction.COMPRESS,
                     objectClass.name(),
@@ -81,14 +87,20 @@ public class RuleGenerator {
         return List.copyOf(rules);
     }
 
-    private double expectedGain(ObjectState currentState, ObjectState recommendedState) {
+    private double expectedGain(
+        ObjectState currentState,
+        ObjectState recommendedState
+    ) {
         if (currentState.costBreakdown() == null || recommendedState.costBreakdown() == null) {
             return 0;
         }
         return currentState.costBreakdown().totalCost() - recommendedState.costBreakdown().totalCost();
     }
 
-    private boolean sameCompression(String left, String right) {
+    private boolean sameCompression(
+        String left,
+        String right
+    ) {
         return normalize(left).equals(normalize(right));
     }
 

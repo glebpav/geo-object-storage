@@ -5,12 +5,13 @@ import static org.mockito.Mockito.*;
 
 import io.geostore.control.application.boundary.links.*;
 import io.geostore.control.domain.model.links.DownloadGrant;
+import io.geostore.control.domain.model.links.DownloadLinkRejected;
+
 import java.net.URI;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import org.springframework.security.access.AccessDeniedException;
 
 class BrowserRouteTest {
     private final LinkCatalog catalog = mock();
@@ -41,7 +42,10 @@ class BrowserRouteTest {
         when(signer.verifyLink("old")).thenReturn(grant);
         when(catalog.current(bucket,grant.key(),owner,false)).thenReturn(new LinkCatalog.Current(revision,3,List.of()));
         assertThatThrownBy(() -> resolve.execute(new ResolveBrowserRouteUseCase.Request("old",null,null,"B")))
-                .isInstanceOf(AccessDeniedException.class);
+                .isInstanceOfSatisfying(
+                    DownloadLinkRejected.class,
+                    error -> assertThat(error.reason()).isEqualTo(DownloadLinkRejected.Reason.ACCESS_WITHDRAWN)
+                );
         verify(signer,never()).signRoute(any(),any(),any());
     }
 
@@ -51,6 +55,9 @@ class BrowserRouteTest {
         when(catalog.current(bucket,grant.key(),owner,false)).thenReturn(
                 new LinkCatalog.Current(UUID.randomUUID(),2,List.of()));
         assertThatThrownBy(() -> resolve.execute(new ResolveBrowserRouteUseCase.Request("old",null,null,"A")))
-                .hasMessageContaining("410");
+                .isInstanceOfSatisfying(
+                    DownloadLinkRejected.class,
+                    error -> assertThat(error.reason()).isEqualTo(DownloadLinkRejected.Reason.REVISION_REPLACED)
+                );
     }
 }

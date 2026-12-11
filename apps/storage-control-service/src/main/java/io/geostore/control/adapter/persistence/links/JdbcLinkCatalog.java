@@ -3,14 +3,13 @@ package io.geostore.control.adapter.persistence.links;
 import io.geostore.control.adapter.persistence.CatalogRoutes;
 import io.geostore.control.application.boundary.links.LinkCatalog;
 import io.geostore.control.domain.model.BucketCapabilities;
+import io.geostore.control.domain.model.links.DownloadLinkRejected.Reason;
+import io.geostore.control.domain.model.links.DownloadLinkRejected;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
 import java.util.UUID;
@@ -45,7 +44,10 @@ public class JdbcLinkCatalog implements LinkCatalog {
                             .optional()
                             .orElse("PRIVATE");
             if (!"PUBLIC".equals(mode)) {
-                throw new AccessDeniedException("Public reads closed");
+                throw new DownloadLinkRejected(
+                    Reason.ACCESS_WITHDRAWN,
+                    "Public reads closed"
+                );
             }
         } else {
             var roles =
@@ -60,7 +62,10 @@ public class JdbcLinkCatalog implements LinkCatalog {
                             .query(String.class)
                             .list();
             if (!BucketCapabilities.from(roles).shareObjects()) {
-                throw new AccessDeniedException("Read and share permissions required");
+                throw new DownloadLinkRejected(
+                    Reason.ACCESS_WITHDRAWN,
+                    "Read and share permissions required"
+                );
             }
             generation =
                     jdbcClient
@@ -81,8 +86,8 @@ public class JdbcLinkCatalog implements LinkCatalog {
             null
         );
         if (route.deleted()) {
-            throw new ResponseStatusException(
-                HttpStatus.NOT_FOUND,
+            throw new DownloadLinkRejected(
+                Reason.OBJECT_MISSING,
                 "Object unavailable"
             );
         }

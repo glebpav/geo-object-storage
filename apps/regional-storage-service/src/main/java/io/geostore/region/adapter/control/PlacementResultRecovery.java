@@ -31,14 +31,25 @@ public class PlacementResultRecovery {
     public void resume() {
         for (var candidate : placementResults.pending()) {
             try {
-                placementJournal.verified(candidate.attempt(),candidate.size(),candidate.checksum());
-                placementCoordinator.complete(candidate.attempt(),candidate.size(),candidate.checksum());
+                placementJournal.verified(
+                    candidate.attempt(),
+                    candidate.size(),
+                    candidate.checksum()
+                );
+                placementCoordinator.complete(
+                    candidate.attempt(),
+                    candidate.size(),
+                    candidate.checksum()
+                );
                 placementResults.clear(candidate.attempt());
             } catch (PlacementFenced rejected) {
                 placementResults.abandon(candidate.attempt());
             } catch (RuntimeException error) {
-                log.warn("Result for placement {} remains pending ({})",candidate.attempt().stepId(),
-                        error.getClass().getSimpleName());
+                log.warn(
+                    "Result for placement {} remains pending ({})",
+                    candidate.attempt().stepId(),
+                    error.getClass().getSimpleName()
+                );
             }
         }
         for (String key : placementResults.abandoned()) {

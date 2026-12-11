@@ -21,7 +21,7 @@ import java.util.function.Consumer;
 
 public final class EvaluationJobConsumer implements SmartLifecycle {
     private static final Logger LOG = LoggerFactory.getLogger(EvaluationJobConsumer.class);
-    private final Consumer<UUID> evaluate;
+    private final Consumer<UUID> consumer;
     private final ObjectMapper objectMapper;
     private final String bootstrapServers;
     private volatile boolean running;
@@ -29,11 +29,11 @@ public final class EvaluationJobConsumer implements SmartLifecycle {
     private Thread thread;
 
     public EvaluationJobConsumer(
-        Consumer<UUID> evaluate,
+        Consumer<UUID> consumer,
         ObjectMapper objectMapper,
         String bootstrapServers
     ) {
-        this.evaluate = evaluate;
+        this.consumer = consumer;
         this.objectMapper = objectMapper;
         this.bootstrapServers = bootstrapServers;
     }
@@ -120,7 +120,7 @@ public final class EvaluationJobConsumer implements SmartLifecycle {
             return AcknowledgeType.REJECT;
         }
         try {
-            evaluate.accept(jobId);
+            consumer.accept(jobId);
             return AcknowledgeType.ACCEPT;
         } catch (RuntimeException e) {
             LOG.warn(

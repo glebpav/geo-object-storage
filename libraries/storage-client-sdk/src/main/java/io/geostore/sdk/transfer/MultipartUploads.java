@@ -30,7 +30,7 @@ import java.util.UUID;
 public final class MultipartUploads {
     private final TransferHttp transferHttp;
     private final java.util.function.Function<URI, io.geostore.sdk.routing.RegionSelector.Transfer>
-            measure;
+            function;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public MultipartUploads(
@@ -48,9 +48,9 @@ public final class MultipartUploads {
         HttpClient httpClient,
         AccessTokenProvider accessTokenProvider,
         java.util.function.Function<URI, io.geostore.sdk.routing.RegionSelector.Transfer>
-                    measure
+                    function
     ) {
-        this.measure = measure;
+        this.function = function;
         transferHttp = new TransferHttp(
             httpClient,
             accessTokenProvider
@@ -135,7 +135,7 @@ public final class MultipartUploads {
                                 }
                                 continue;
                             }
-                            try (var transfer = measure.apply(region)) {
+                            try (var transfer = function.apply(region)) {
                                 json(
                                     URI.create(session + "/parts/" + number),
                                     "PUT",

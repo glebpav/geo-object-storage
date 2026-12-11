@@ -16,7 +16,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 public final class PolicyAccessToken {
-    private final RestClient identityRestClient;
+    private final RestClient restClient;
     private final UUID clientId;
     private final Path clientSecretFile;
     private final Clock clock;
@@ -24,12 +24,12 @@ public final class PolicyAccessToken {
     private Instant renewAt = Instant.MIN;
 
     public PolicyAccessToken(
-        RestClient identityRestClient,
+        RestClient restClient,
         UUID clientId,
         Path clientSecretFile,
         Clock clock
     ) {
-        this.identityRestClient = identityRestClient;
+        this.restClient = restClient;
         this.clientId = clientId;
         this.clientSecretFile = clientSecretFile;
         this.clock = clock;
@@ -58,7 +58,7 @@ public final class PolicyAccessToken {
                 e
             );
         }
-        var issued = identityRestClient.post().uri("/oauth2/token")
+        var issued = restClient.post().uri("/oauth2/token")
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .headers(headers -> headers.setBasicAuth(
                     clientId.toString(),

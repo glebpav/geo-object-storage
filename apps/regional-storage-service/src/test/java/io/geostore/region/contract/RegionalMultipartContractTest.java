@@ -12,6 +12,8 @@ import io.geostore.region.application.usecase.upload.CleanAbandonedUploadsUseCas
 import io.geostore.region.application.usecase.upload.PublishVerifiedUploadUseCase;
 import io.geostore.region.config.RegionalProcessRun;
 import io.geostore.region.domain.model.*;
+import io.geostore.region.domain.model.UploadRejected;
+
 import java.io.*;
 import java.net.URI;
 import java.nio.file.*;
@@ -112,7 +114,10 @@ class RegionalMultipartContractTest {
         b2.execute(key,2,hash(last),last.length,new ByteArrayInputStream(last));
         byte[] changed = {0,0};
         assertThatThrownBy(() -> b1.execute(key,2,hash(changed),2,new ByteArrayInputStream(changed)))
-                .hasMessageContaining("409");
+                .isInstanceOfSatisfying(
+                    UploadRejected.class,
+                    error -> assertThat(error.reason()).isEqualTo(UploadRejected.Reason.SESSION_CONFLICT)
+                );
 
         var publisher = mock(ReplicaPublisher.class);
         var publish = new PublishVerifiedUploadUseCase(publisher,journal,objectStore);
@@ -126,7 +131,10 @@ class RegionalMultipartContractTest {
         verifyNoInteractions(publisher);
         assertThat(new MultipartStatusUseCase(sessions).execute(key).status()).isEqualTo("ASSEMBLING");
         assertThatThrownBy(() -> new AbortMultipartUseCase(store,sessions,objectStore,journal).execute(key))
-                .hasMessageContaining("409");
+                .isInstanceOfSatisfying(
+                    UploadRejected.class,
+                    error -> assertThat(error.reason()).isEqualTo(UploadRejected.Reason.SESSION_CONFLICT)
+                );
         var receipt = new WriteResult(upload.operationId(),UUID.randomUUID(),"SUCCEEDED",null,null,id);
         when(publisher.publish(any())).thenThrow(new IllegalStateException("lost central response")).thenReturn(receipt);
         var retry = new CompleteMultipartUseCase(sessions,store,journal,publish);
@@ -148,7 +156,10 @@ class RegionalMultipartContractTest {
         new UploadPartUseCase(access,sessions,store).execute(key,1,hash(data),3,new ByteArrayInputStream(data));
         var publish = mock(PublishVerifiedUploadUseCase.class);
         assertThatThrownBy(() -> new CompleteMultipartUseCase(sessions,store,journal,publish).execute(key))
-                .hasMessageContaining("422");
+                .isInstanceOfSatisfying(
+                    UploadRejected.class,
+                    error -> assertThat(error.reason()).isEqualTo(UploadRejected.Reason.ASSEMBLED_CHECKSUM_MISMATCH)
+                );
         verifyNoInteractions(publish);
         assertThat(new MultipartStatusUseCase(sessions).execute(key).status()).isEqualTo("INVALID");
         new AbortMultipartUseCase(store,sessions,objectStore,journal).execute(key);

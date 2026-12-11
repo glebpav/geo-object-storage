@@ -1,6 +1,7 @@
 package io.geostore.region.adapter.web;
 
 import io.geostore.region.application.boundary.AccessRules;
+import io.geostore.region.application.usecase.access.CheckBucketAccessUseCase;
 import io.geostore.region.application.usecase.multipart.*;
 import io.geostore.region.domain.model.*;
 
@@ -28,7 +29,7 @@ public class MultipartController {
             String sourceChecksum,
             String contentType) {}
 
-    private final AccessRules accessRules;
+    private final CheckBucketAccessUseCase checkBucketAccessUseCase;
     private final OpenMultipartUseCase openMultipartUseCase;
     private final UploadPartUseCase uploadPartUseCase;
     private final CompleteMultipartUseCase completeMultipartUseCase;
@@ -36,14 +37,14 @@ public class MultipartController {
     private final MultipartStatusUseCase multipartStatusUseCase;
 
     public MultipartController(
-        AccessRules accessRules,
+        CheckBucketAccessUseCase checkBucketAccessUseCase,
         OpenMultipartUseCase openMultipartUseCase,
         UploadPartUseCase uploadPartUseCase,
         CompleteMultipartUseCase completeMultipartUseCase,
         AbortMultipartUseCase abortMultipartUseCase,
         MultipartStatusUseCase multipartStatusUseCase
     ) {
-        this.accessRules = accessRules;
+        this.checkBucketAccessUseCase = checkBucketAccessUseCase;
         this.openMultipartUseCase = openMultipartUseCase;
         this.uploadPartUseCase = uploadPartUseCase;
         this.completeMultipartUseCase = completeMultipartUseCase;
@@ -175,7 +176,7 @@ public class MultipartController {
             UUID.fromString(jwt.getSubject()),
             sessionId
         );
-        accessRules.require(
+        checkBucketAccessUseCase.execute(
             key.bucketId(),
             key.ownerId(),
             AccessRules.Action.WRITE

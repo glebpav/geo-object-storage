@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import io.geostore.region.application.boundary.*;
+import io.geostore.region.domain.model.UploadRejected;
+
 import java.io.ByteArrayInputStream;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -37,7 +39,10 @@ class MeasureUploadUseCaseTest {
     void rejectsMoreThanTheMaximumEvenWithoutContentLength() {
         byte[] oversized=new byte[(1<<20)+1];
         assertThatThrownBy(()->measure.execute(bucket,owner,-1,new ByteArrayInputStream(oversized)))
-                .hasMessageContaining("413");
+                .isInstanceOfSatisfying(
+                    UploadRejected.class,
+                    error -> assertThat(error.reason()).isEqualTo(UploadRejected.Reason.PROBE_TOO_LARGE)
+                );
         verifyNoInteractions(store,cleanup);
     }
 }

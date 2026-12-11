@@ -29,8 +29,8 @@ public final class RegionSelector implements AutoCloseable {
     private static final int SMALL_BODY = 4096;
     private static final int MAX_PROBE_BYTES = 1 << 20;
     private static final double NS_PER_SECOND = 1_000_000_000d;
-    private final LongSupplier monotonicNanos;
-    private final ExecutorService background;
+    private final LongSupplier longSupplier;
+    private final ExecutorService executorService;
     private final Map<Key, Estimate> estimates = new HashMap<>();
     private long generation;
     private long freshnessNanos;
@@ -64,11 +64,11 @@ public final class RegionSelector implements AutoCloseable {
     }
 
     RegionSelector(
-        LongSupplier monotonicNanos,
-        ExecutorService background
+        LongSupplier longSupplier,
+        ExecutorService executorService
     ) {
-        this.monotonicNanos = monotonicNanos;
-        this.background = background;
+        this.longSupplier = longSupplier;
+        this.executorService = executorService;
     }
 
     public synchronized void configure(
@@ -126,7 +126,7 @@ public final class RegionSelector implements AutoCloseable {
         if (sizeBytes < 0) {
             return best;
         }
-        long now = monotonicNanos.getAsLong();
+        long now = longSupplier.getAsLong();
         double lowest = predict(
             best,
             Direction.UPLOAD,
@@ -165,7 +165,7 @@ public final class RegionSelector implements AutoCloseable {
                                                 .sorted()
                                                 .findFirst()
                                                 .orElseThrow());
-        long now = monotonicNanos.getAsLong();
+        long now = longSupplier.getAsLong();
         double lowest = predict(
             best,
             Direction.DOWNLOAD,
@@ -239,7 +239,7 @@ public final class RegionSelector implements AutoCloseable {
     public final class Transfer implements AutoCloseable {
         private final Key key;
         private final long networkGeneration;
-        private final long started = monotonicNanos.getAsLong();
+        private final long started = longSupplier.getAsLong();
         private Long firstByte;
         private boolean finished;
 
@@ -253,7 +253,7 @@ public final class RegionSelector implements AutoCloseable {
 
         public synchronized void firstByte() {
             if (firstByte == null) {
-                firstByte = monotonicNanos.getAsLong();
+                firstByte = longSupplier.getAsLong();
             }
         }
 
@@ -274,7 +274,7 @@ public final class RegionSelector implements AutoCloseable {
                 return;
             }
             finished = true;
-            long end = monotonicNanos.getAsLong();
+            long end = longSupplier.getAsLong();
             Long first = firstByte;
             synchronized (RegionSelector.this) {
                 transfers--;
@@ -378,7 +378,7 @@ public final class RegionSelector implements AutoCloseable {
                 || eligible.isEmpty()) {
             return;
         }
-        long now = monotonicNanos.getAsLong();
+        long now = longSupplier.getAsLong();
         if (hasProbed && now - lastProbe < pauseNanos) {
             return;
         }
@@ -437,7 +437,7 @@ public final class RegionSelector implements AutoCloseable {
                 if (closed || network != generation || transfers != 0) {
                     return;
                 }
-                start = monotonicNanos.getAsLong();
+                start = longSupplier.getAsLong();
                 if (!budgetStarted || start - budgetStart >= budgetNanos) {
                     budgetStarted = true;
                     budgetStart = start;
@@ -458,7 +458,7 @@ public final class RegionSelector implements AutoCloseable {
                 network,
                 start,
                 null,
-                monotonicNanos.getAsLong(),
+                longSupplier.getAsLong(),
                 bytes,
                 bytes == 0
             );
@@ -475,7 +475,7 @@ public final class RegionSelector implements AutoCloseable {
 
     private boolean submit(Runnable work) {
         try {
-            background.execute(work);
+            executorService.execute(work);
             return true;
         } catch (java.util.concurrent.RejectedExecutionException e) {
             return false;
@@ -491,7 +491,7 @@ public final class RegionSelector implements AutoCloseable {
     @Override
     public synchronized void close() {
         closed = true;
-        background.shutdownNow();
+        executorService.shutdownNow();
     }
 
     private record Key(String region, Direction direction) {}

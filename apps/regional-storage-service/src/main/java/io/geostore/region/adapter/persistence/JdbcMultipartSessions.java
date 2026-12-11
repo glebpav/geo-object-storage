@@ -4,12 +4,12 @@ import io.geostore.region.application.boundary.MultipartSessions;
 import io.geostore.region.application.boundary.UploadJournal;
 import io.geostore.region.domain.model.MultipartSession;
 import io.geostore.region.domain.model.Upload;
+import io.geostore.region.domain.model.UploadRejected.Reason;
+import io.geostore.region.domain.model.UploadRejected;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -70,8 +70,8 @@ public class JdbcMultipartSessions implements MultipartSessions {
         if (existing.isPresent()) {
             var previous = existing.get();
             if (!previous.upload().equals(upload) || !previous.manifest().equals(manifest)) {
-                throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
+                throw new UploadRejected(
+                    Reason.SESSION_CONFLICT,
                     "Multipart attempt fingerprint changed"
                 );
             }
@@ -125,8 +125,8 @@ public class JdbcMultipartSessions implements MultipartSessions {
                         .optional()
                         .orElseThrow(
                                 () ->
-                                        new ResponseStatusException(
-                                            HttpStatus.NOT_FOUND,
+                                        new UploadRejected(
+                                            Reason.UNKNOWN_SESSION,
                                             "Unknown upload session"
                                         ));
         return work.apply(session);
@@ -196,8 +196,8 @@ public class JdbcMultipartSessions implements MultipartSessions {
                         )
                         .update();
         if (updated != 1) {
-            throw new ResponseStatusException(
-                HttpStatus.CONFLICT,
+            throw new UploadRejected(
+                Reason.SESSION_CONFLICT,
                 "Part was reserved with another checksum"
             );
         }

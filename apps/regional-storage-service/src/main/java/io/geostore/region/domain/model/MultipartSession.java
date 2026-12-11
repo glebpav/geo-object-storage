@@ -9,7 +9,12 @@ public record MultipartSession(
         String physicalKey,
         String storeUploadId,
         String state) {
-    public record Manifest(UUID attemptId, long sourceBytes, int partBytes, String sourceChecksum) {
+    public record Manifest(
+        UUID attemptId,
+        long sourceBytes,
+        int partBytes,
+        String sourceChecksum
+    ) {
         public Manifest {
             if (attemptId == null
                     || sourceBytes < 1

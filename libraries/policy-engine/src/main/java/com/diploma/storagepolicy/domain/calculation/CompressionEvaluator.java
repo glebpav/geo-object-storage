@@ -17,7 +17,10 @@ public class CompressionEvaluator {
     private final CostFunction costFunction;
     private final CandidateStateGenerator candidateStateGenerator;
 
-    public CompressionEvaluator(CostFunction costFunction, CandidateStateGenerator candidateStateGenerator) {
+    public CompressionEvaluator(
+        CostFunction costFunction,
+        CandidateStateGenerator candidateStateGenerator
+    ) {
         this.costFunction = costFunction;
         this.candidateStateGenerator = candidateStateGenerator;
     }
@@ -27,20 +30,44 @@ public class CompressionEvaluator {
             ObjectClassProfile objectClass,
             ObjectState currentState
     ) {
-        ObjectState normalizedCurrent = candidateStateGenerator.withRouting(scenario, objectClass, currentState);
-        CostBreakdown currentCost = costFunction.evaluate(scenario, objectClass, normalizedCurrent, normalizedCurrent);
+        ObjectState normalizedCurrent = candidateStateGenerator.withRouting(
+            scenario,
+            objectClass,
+            currentState
+        );
+        CostBreakdown currentCost = costFunction.evaluate(
+            scenario,
+            objectClass,
+            normalizedCurrent,
+            normalizedCurrent
+        );
 
         Optional<EvaluationResult> best = scenario.compressionProfiles().stream()
-                .filter(profile -> isAllowedProfile(profile, scenario))
-                .map(profile -> evaluateCompression(scenario, objectClass, normalizedCurrent, currentCost, profile))
+                .filter(profile -> isAllowedProfile(
+                    profile,
+                    scenario
+                ))
+                .map(profile -> evaluateCompression(
+                    scenario,
+                    objectClass,
+                    normalizedCurrent,
+                    currentCost,
+                    profile
+                ))
                 .min(Comparator.comparingDouble(EvaluationResult::candidateCost));
 
         return best
-                .filter(result -> !sameCompression(result.targetCompressionProfile(), normalizedCurrent.compressionProfileCode()))
+                .filter(result -> !sameCompression(
+                    result.targetCompressionProfile(),
+                    normalizedCurrent.compressionProfileCode()
+                ))
                 .filter(result -> result.candidateCost() + scenario.modelParameters().compressionChangeThreshold() < currentCost.totalCost());
     }
 
-    private boolean isAllowedProfile(CompressionProfile profile, Scenario scenario) {
+    private boolean isAllowedProfile(
+        CompressionProfile profile,
+        Scenario scenario
+    ) {
         return profile.code().equalsIgnoreCase(NONE_COMPRESSION)
                 || profile.ratio() >= scenario.modelParameters().minimumCompressionRatio();
     }
@@ -52,9 +79,22 @@ public class CompressionEvaluator {
             CostBreakdown currentCost,
             CompressionProfile profile
     ) {
-        CandidateState candidate = candidateStateGenerator.compressionCandidate(scenario, objectClass, currentState, profile.code());
-        CostBreakdown candidateCost = costFunction.evaluate(scenario, objectClass, candidate.state(), currentState);
-        ObjectState evaluatedState = stateWithCost(candidate.state(), candidateCost);
+        CandidateState candidate = candidateStateGenerator.compressionCandidate(
+            scenario,
+            objectClass,
+            currentState,
+            profile.code()
+        );
+        CostBreakdown candidateCost = costFunction.evaluate(
+            scenario,
+            objectClass,
+            candidate.state(),
+            currentState
+        );
+        ObjectState evaluatedState = stateWithCost(
+            candidate.state(),
+            candidateCost
+        );
         double delta = candidateCost.totalCost() - currentCost.totalCost();
         return new EvaluationResult(
                 evaluatedState,
@@ -67,7 +107,10 @@ public class CompressionEvaluator {
         );
     }
 
-    private boolean sameCompression(String left, String right) {
+    private boolean sameCompression(
+        String left,
+        String right
+    ) {
         return normalize(left).equals(normalize(right));
     }
 
@@ -75,7 +118,10 @@ public class CompressionEvaluator {
         return code == null ? NONE_COMPRESSION : code.toUpperCase(Locale.ROOT);
     }
 
-    private ObjectState stateWithCost(ObjectState state, CostBreakdown costBreakdown) {
+    private ObjectState stateWithCost(
+        ObjectState state,
+        CostBreakdown costBreakdown
+    ) {
         return new ObjectState(
                 state.placedRegions(),
                 state.routeByRequestRegion(),

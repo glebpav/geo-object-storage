@@ -1,6 +1,6 @@
 package io.geostore.control.adapter.web;
 
-import io.geostore.control.application.boundary.ObjectPublications;
+import io.geostore.control.application.usecase.object.GetPublicationStatusUseCase;
 import io.geostore.control.application.usecase.object.RegisterFirstCopyUseCase;
 import io.geostore.control.domain.model.FirstCopy;
 import io.geostore.control.domain.model.WriteReceipt;
@@ -15,16 +15,16 @@ import java.util.UUID;
 @RestController
 class PublicationController {
     private final RegisterFirstCopyUseCase registerFirstCopyUseCase;
-    private final ObjectPublications objectPublications;
+    private final GetPublicationStatusUseCase getPublicationStatusUseCase;
     private final RegionIdentity regionIdentity;
 
     PublicationController(
         RegisterFirstCopyUseCase registerFirstCopyUseCase,
-        ObjectPublications objectPublications,
+        GetPublicationStatusUseCase getPublicationStatusUseCase,
         RegionIdentity regionIdentity
     ) {
         this.registerFirstCopyUseCase = registerFirstCopyUseCase;
-        this.objectPublications = objectPublications;
+        this.getPublicationStatusUseCase = getPublicationStatusUseCase;
         this.regionIdentity = regionIdentity;
     }
 
@@ -46,7 +46,7 @@ class PublicationController {
         @PathVariable UUID operationId
     ) {
         return ResponseEntity.of(
-                objectPublications.status(
+                getPublicationStatusUseCase.execute(
                     UUID.fromString(jwt.getSubject()),
                     operationId
                 ));

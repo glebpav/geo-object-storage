@@ -29,7 +29,7 @@ public class RegisterRegionalInstanceUseCase {
         EnrollmentCatalog.Request request
     ) {
         enrollmentCatalog.requireRegionAdmin(actor);
-        RegisterRegionUseCase.validate(request);
+        request.validateRegion();
         if (request.registrationId() == null
                 || request.instanceName() == null
                 || !request.instanceName().matches("[A-Za-z0-9_-]{1,64}")) {

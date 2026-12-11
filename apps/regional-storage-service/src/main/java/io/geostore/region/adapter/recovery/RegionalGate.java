@@ -225,7 +225,10 @@ public class RegionalGate {
                     replica.encodedChecksum()
                 )
                 .update();
-        if (problem != null) replicaAuditor.suspect(record.revisionId(), replica);
+        if (problem != null) replicaAuditor.suspect(
+            record.revisionId(),
+            replica
+        );
     }
 
     public void admit(

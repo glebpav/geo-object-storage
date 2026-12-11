@@ -2,10 +2,10 @@ package io.geostore.region.application.usecase.multipart;
 
 import io.geostore.region.application.boundary.*;
 import io.geostore.region.domain.model.MultipartSession;
+import io.geostore.region.domain.model.UploadRejected.Reason;
+import io.geostore.region.domain.model.UploadRejected;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.io.*;
 import java.nio.file.Files;
@@ -52,8 +52,8 @@ public class UploadPartUseCase {
                     if (number < 1
                             || number > session.manifest().count()
                             || session.manifest().length(number) != length) {
-                        throw new ResponseStatusException(
-                            HttpStatus.BAD_REQUEST,
+                        throw new UploadRejected(
+                            Reason.INVALID_PART,
                             "Invalid part boundaries"
                         );
                     }
@@ -77,8 +77,8 @@ public class UploadPartUseCase {
                 while ((count = input.read(block)) != -1) {
                     received += count;
                     if (received > length) {
-                        throw new ResponseStatusException(
-                            HttpStatus.BAD_REQUEST,
+                        throw new UploadRejected(
+                            Reason.INVALID_PART,
                             "Oversized part"
                         );
                     }
@@ -89,16 +89,16 @@ public class UploadPartUseCase {
                     );
                 }
                 if (received != length) {
-                    throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST,
+                    throw new UploadRejected(
+                        Reason.INVALID_PART,
                         "Incomplete part"
                     );
                 }
             }
             String actual = HexFormat.of().formatHex(digest.digest());
             if (!actual.equalsIgnoreCase(checksum)) {
-                throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
+                throw new UploadRejected(
+                    Reason.INVALID_PART,
                     "Part checksum mismatch"
                 );
             }
@@ -146,8 +146,8 @@ public class UploadPartUseCase {
 
     private static void requireActive(MultipartSession session) {
         if (!"ACTIVE".equals(session.state()) || session.storeUploadId() == null) {
-            throw new ResponseStatusException(
-                HttpStatus.CONFLICT,
+            throw new UploadRejected(
+                Reason.SESSION_CONFLICT,
                 "Upload no longer accepts parts"
             );
         }

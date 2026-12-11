@@ -12,12 +12,22 @@ import java.util.Optional;
 
 public class ReplicationEvaluator {
 
-    private static final CompressionProfile NONE_COMPRESSION = new CompressionProfile("NONE", 1.0, 0, 0, 0, 0);
+    private static final CompressionProfile NONE_COMPRESSION = new CompressionProfile(
+        "NONE",
+        1.0,
+        0,
+        0,
+        0,
+        0
+    );
 
     private final CostFunction costFunction;
     private final CandidateStateGenerator candidateStateGenerator;
 
-    public ReplicationEvaluator(CostFunction costFunction, CandidateStateGenerator candidateStateGenerator) {
+    public ReplicationEvaluator(
+        CostFunction costFunction,
+        CandidateStateGenerator candidateStateGenerator
+    ) {
         this.costFunction = costFunction;
         this.candidateStateGenerator = candidateStateGenerator;
     }
@@ -31,13 +41,33 @@ public class ReplicationEvaluator {
             return Optional.empty();
         }
 
-        ObjectState normalizedCurrent = candidateStateGenerator.withRouting(scenario, objectClass, currentState);
-        CostBreakdown currentCost = costFunction.evaluate(scenario, objectClass, normalizedCurrent, normalizedCurrent);
+        ObjectState normalizedCurrent = candidateStateGenerator.withRouting(
+            scenario,
+            objectClass,
+            currentState
+        );
+        CostBreakdown currentCost = costFunction.evaluate(
+            scenario,
+            objectClass,
+            normalizedCurrent,
+            normalizedCurrent
+        );
 
         return scenario.regions().stream()
                 .filter(region -> !normalizedCurrent.placedRegions().contains(region.code()))
-                .filter(region -> hasCapacity(region, objectClass, scenario, normalizedCurrent.compressionProfileCode()))
-                .map(region -> evaluateAddition(scenario, objectClass, normalizedCurrent, currentCost, region))
+                .filter(region -> hasCapacity(
+                    region,
+                    objectClass,
+                    scenario,
+                    normalizedCurrent.compressionProfileCode()
+                ))
+                .map(region -> evaluateAddition(
+                    scenario,
+                    objectClass,
+                    normalizedCurrent,
+                    currentCost,
+                    region
+                ))
                 .filter(result -> result.deltaCost() < -scenario.modelParameters().addReplicaThreshold())
                 .min(Comparator.comparingDouble(EvaluationResult::deltaCost));
     }
@@ -49,9 +79,22 @@ public class ReplicationEvaluator {
             CostBreakdown currentCost,
             Region region
     ) {
-        CandidateState candidate = candidateStateGenerator.addRegionCandidate(scenario, objectClass, currentState, region.code());
-        CostBreakdown candidateCost = costFunction.evaluate(scenario, objectClass, candidate.state(), currentState);
-        ObjectState evaluatedState = stateWithCost(candidate.state(), candidateCost);
+        CandidateState candidate = candidateStateGenerator.addRegionCandidate(
+            scenario,
+            objectClass,
+            currentState,
+            region.code()
+        );
+        CostBreakdown candidateCost = costFunction.evaluate(
+            scenario,
+            objectClass,
+            candidate.state(),
+            currentState
+        );
+        ObjectState evaluatedState = stateWithCost(
+            candidate.state(),
+            candidateCost
+        );
         double delta = candidateCost.totalCost() - currentCost.totalCost();
         return new EvaluationResult(
                 evaluatedState,
@@ -70,13 +113,22 @@ public class ReplicationEvaluator {
             Scenario scenario,
             String compressionProfileCode
     ) {
-        CompressionProfile compressionProfile = costFunction.findCompressionProfile(scenario, compressionProfileCode)
+        CompressionProfile compressionProfile = costFunction.findCompressionProfile(
+            scenario,
+            compressionProfileCode
+        )
                 .orElse(NONE_COMPRESSION);
-        double effectiveSizeGb = costFunction.effectiveSizeGb(objectClass, compressionProfile);
+        double effectiveSizeGb = costFunction.effectiveSizeGb(
+            objectClass,
+            compressionProfile
+        );
         return region.capacityGb() >= effectiveSizeGb;
     }
 
-    private ObjectState stateWithCost(ObjectState state, CostBreakdown costBreakdown) {
+    private ObjectState stateWithCost(
+        ObjectState state,
+        CostBreakdown costBreakdown
+    ) {
         return new ObjectState(
                 state.placedRegions(),
                 state.routeByRequestRegion(),

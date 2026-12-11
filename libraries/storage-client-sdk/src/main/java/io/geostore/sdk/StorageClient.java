@@ -34,7 +34,10 @@ public final class StorageClient implements AutoCloseable {
             UUID expectedRevision,
             UUID representationId) {}
 
-    public record Region(String id, URI endpoint) {
+    public record Region(
+        String id,
+        URI endpoint
+    ) {
         public Region {
             requireSecureOrigin(endpoint);
         }

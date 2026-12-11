@@ -4,14 +4,18 @@ import io.geostore.control.ControlPostgresFixture;
 import io.geostore.control.adapter.console.JdbcPlacementConsole;
 import io.geostore.control.adapter.consoleadmin.JdbcOperationalHistory;
 import io.geostore.control.adapter.persistence.CatalogOutbox;
+import io.geostore.control.application.boundary.EvaluationRequests;
+import io.geostore.control.application.boundary.EvaluationSlots;
+import io.geostore.control.application.usecase.scheduling.ClaimEvaluationSlotUseCase;
+import io.geostore.control.application.usecase.scheduling.ReleaseEvaluationSlotUseCase;
+import io.geostore.control.application.usecase.scheduling.GetEvaluationRequestUseCase;
+import io.geostore.control.application.usecase.scheduling.RequestEvaluationUseCase;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.security.access.AccessDeniedException;
 import tools.jackson.databind.ObjectMapper;
 
-import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -23,11 +27,27 @@ class ManualEvaluationResultsTest {
     void manualRequestLeadsToItsOwnJobAndOperation() throws Exception {
         try (var fixture = new ControlPostgresFixture()) {
             var jdbc = fixture.jdbcClient;
-            var requests = new JdbcEvaluationRequests(jdbc);
             var mapper = new ObjectMapper();
             var signals = new EvaluationSignals(
                 jdbc,
                 mapper
+            );
+            var requests = new JdbcEvaluationRequests(
+                    jdbc,
+                    signals
+            );
+            var settings = new JdbcPolicySettings(
+                    jdbc,
+                    mapper,
+                    signals
+            );
+            var requestEvaluationUseCase = new RequestEvaluationUseCase(
+                    settings,
+                    requests
+            );
+            var getEvaluationRequestUseCase = new GetEvaluationRequestUseCase(
+                    settings,
+                    requests
             );
             var actor = UUID.randomUUID();
             var request = UUID.randomUUID();
@@ -56,20 +76,19 @@ class ManualEvaluationResultsTest {
                 bucket
             ).update();
             fixture.transactionTemplate.executeWithoutResult(tx -> {
-                signals.scan(
-                    request,
+                var created = requestEvaluationUseCase.execute(
                     actor,
-                    Map.of(
-                        "classId",
-                        storageClass
-                    ),
-                    "MANUAL",
-                    Instant.now(),
-                    1
-                );
+                    new EvaluationRequests.Manual(
+                        request,
+                        null,
+                        storageClass,
+                        null
+                    )
+                ).orElseThrow();
+                assertThat(created.status()).isEqualTo("PENDING");
                 signals.advance();
             });
-            var before = requests.find(
+            var before = getEvaluationRequestUseCase.execute(
                 actor,
                 request,
                 null
@@ -93,7 +112,26 @@ class ManualEvaluationResultsTest {
                 1,
                 List.of("MANUAL")
             ));
-            var after = requests.find(
+            var slots = new JdbcEvaluationSlots(jdbc);
+            var claim = new ClaimEvaluationSlotUseCase(slots);
+            var claimId = UUID.randomUUID();
+            var otherClaim = UUID.randomUUID();
+            for (int attempt = 0; attempt < 2; attempt++) {
+                fixture.transactionTemplate.executeWithoutResult(tx -> claim.execute(
+                    claimId,
+                    job
+                ));
+            }
+            assertThatThrownBy(() -> fixture.transactionTemplate.executeWithoutResult(tx -> claim.execute(
+                otherClaim,
+                job
+            ))).isInstanceOf(EvaluationSlots.Occupied.class);
+            new ReleaseEvaluationSlotUseCase(slots).execute(claimId);
+            fixture.transactionTemplate.executeWithoutResult(tx -> claim.execute(
+                otherClaim,
+                job
+            ));
+            var after = getEvaluationRequestUseCase.execute(
                 actor,
                 request,
                 null

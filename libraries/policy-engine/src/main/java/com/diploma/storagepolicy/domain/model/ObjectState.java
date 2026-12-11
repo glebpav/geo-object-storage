@@ -18,6 +18,12 @@ public record ObjectState(
     }
 
     public ObjectState withoutCostBreakdown() {
-        return new ObjectState(placedRegions, routeByRequestRegion, compressionProfileCode, consistencyMode, null);
+        return new ObjectState(
+            placedRegions,
+            routeByRequestRegion,
+            compressionProfileCode,
+            consistencyMode,
+            null
+        );
     }
 }

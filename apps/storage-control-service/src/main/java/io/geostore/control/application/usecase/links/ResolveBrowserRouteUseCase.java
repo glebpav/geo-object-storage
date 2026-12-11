@@ -2,11 +2,10 @@ package io.geostore.control.application.usecase.links;
 
 import io.geostore.control.application.boundary.links.*;
 import io.geostore.control.domain.model.links.DownloadGrant;
+import io.geostore.control.domain.model.links.DownloadLinkRejected.Reason;
+import io.geostore.control.domain.model.links.DownloadLinkRejected;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
 import java.time.Instant;
@@ -15,7 +14,11 @@ import java.util.UUID;
 @Service
 public class ResolveBrowserRouteUseCase {
     public record Request(
-            String signedLink, UUID publicBucket, String publicKey, String preferredRegion) {}
+            String signedLink,
+            UUID publicBucket,
+            String publicKey,
+            String preferredRegion
+    ) {}
 
     private final LinkCatalog linkCatalog;
     private final LinkSigner linkSigner;
@@ -55,11 +58,14 @@ public class ResolveBrowserRouteUseCase {
                         : supplied;
         if (current.generation() != grant.generation()
                 || !Instant.now().isBefore(grant.expiresAt())) {
-            throw new AccessDeniedException("Link grant is no longer active");
+            throw new DownloadLinkRejected(
+                Reason.ACCESS_WITHDRAWN,
+                "Link grant is no longer active"
+            );
         }
         if (!current.revisionId().equals(grant.revisionId())) {
-            throw new ResponseStatusException(
-                HttpStatus.GONE,
+            throw new DownloadLinkRejected(
+                Reason.REVISION_REPLACED,
                 "Linked revision was replaced"
             );
         }
@@ -70,25 +76,23 @@ public class ResolveBrowserRouteUseCase {
                         .or(() -> current.candidates().stream().findFirst())
                         .orElseThrow(
                                 () ->
-                                        new ResponseStatusException(
-                                            HttpStatus.SERVICE_UNAVAILABLE,
+                                        new DownloadLinkRejected(
+                                            Reason.NO_SERVING_REGION,
                                             "No ready copy"
                                         ));
         if (!"https".equalsIgnoreCase(candidate.endpoint().getScheme())
                 || candidate.endpoint().getHost() == null) {
-            throw new ResponseStatusException(
-                HttpStatus.SERVICE_UNAVAILABLE,
+            throw new DownloadLinkRejected(
+                Reason.NO_SERVING_REGION,
                 "Invalid serving endpoint"
             );
         }
-        return candidate
-                .endpoint()
-                .resolve(
-                        "/public/v1/download?ticket="
-                                + linkSigner.signRoute(
-                                    grant,
-                                    candidate.regionId(),
-                                    request.preferredRegion() == null ? candidate.regionId() : request.preferredRegion()
-                                ));
+        String origin = request.preferredRegion() == null ? candidate.regionId() : request.preferredRegion();
+        String ticket = linkSigner.signRoute(
+            grant,
+            candidate.regionId(),
+            origin
+        );
+        return candidate.endpoint().resolve("/public/v1/download?ticket=" + ticket);
     }
 }

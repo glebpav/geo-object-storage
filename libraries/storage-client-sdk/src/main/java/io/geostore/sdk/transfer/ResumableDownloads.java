@@ -39,7 +39,7 @@ public final class ResumableDownloads {
     private final TransferHttp transferHttp;
     private final java.util.function.Function<
                     Candidate, io.geostore.sdk.routing.RegionSelector.Transfer>
-            measure;
+            function;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final Map<String, String> readHeaders;
 
@@ -61,9 +61,9 @@ public final class ResumableDownloads {
         TransferHttp transferHttp,
         Map<String, String> readHeaders,
         java.util.function.Function<Candidate, io.geostore.sdk.routing.RegionSelector.Transfer>
-                    measure
+                    function
     ) {
-        this.measure = measure;
+        this.function = function;
         this.transferHttp = transferHttp;
         this.readHeaders = readHeaders;
     }
@@ -357,7 +357,7 @@ public final class ResumableDownloads {
                 "bytes=" + offset + "-" + end
             );
         }
-        try (var measurement = measure.apply(candidate)) {
+        try (var measurement = function.apply(candidate)) {
             var reply =
                     transferHttp.send(
                         candidate.objectUrl,

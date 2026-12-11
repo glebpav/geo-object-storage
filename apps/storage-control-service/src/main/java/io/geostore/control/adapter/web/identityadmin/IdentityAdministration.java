@@ -1,6 +1,8 @@
 package io.geostore.control.adapter.web.identityadmin;
 
 import io.geostore.control.application.boundary.identityadmin.EnrollmentCatalog;
+import io.geostore.control.application.usecase.identityadmin.ListRegionsUseCase;
+import io.geostore.control.application.usecase.identityadmin.ListInstanceCredentialsUseCase;
 import io.geostore.control.application.boundary.identityadmin.IdentityDirectory;
 import io.geostore.control.application.usecase.identityadmin.ChangeApplicationCredentialUseCase;
 import io.geostore.control.application.usecase.identityadmin.ChangeRegionalCredentialUseCase;
@@ -26,9 +28,9 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/v1/admin")
 public class IdentityAdministration {
-    private final EnrollmentCatalog enrollmentCatalog;
+    private final ListRegionsUseCase listRegionsUseCase;
     private final RegisterRegionUseCase registerRegionUseCase;
-    private final IdentityDirectory identityDirectory;
+    private final ListInstanceCredentialsUseCase listInstanceCredentialsUseCase;
     private final IssueAccountOrInstanceCredentialUseCase issueAccountOrInstanceCredentialUseCase;
     private final ChangeRegionalCredentialUseCase changeRegionalCredentialUseCase;
     private final RegisterApplicationUseCase registerApplicationUseCase;
@@ -37,9 +39,9 @@ public class IdentityAdministration {
     private final RegisterRegionalInstanceUseCase registerRegionalInstanceUseCase;
 
     public IdentityAdministration(
-        EnrollmentCatalog enrollmentCatalog,
+        ListRegionsUseCase listRegionsUseCase,
         RegisterRegionUseCase registerRegionUseCase,
-        IdentityDirectory identityDirectory,
+        ListInstanceCredentialsUseCase listInstanceCredentialsUseCase,
         IssueAccountOrInstanceCredentialUseCase issueAccountOrInstanceCredentialUseCase,
         ChangeRegionalCredentialUseCase changeRegionalCredentialUseCase,
         RegisterApplicationUseCase registerApplicationUseCase,
@@ -47,9 +49,9 @@ public class IdentityAdministration {
         ChangeApplicationCredentialUseCase changeApplicationCredentialUseCase,
         RegisterRegionalInstanceUseCase registerRegionalInstanceUseCase
     ) {
-        this.enrollmentCatalog = enrollmentCatalog;
+        this.listRegionsUseCase = listRegionsUseCase;
         this.registerRegionUseCase = registerRegionUseCase;
-        this.identityDirectory = identityDirectory;
+        this.listInstanceCredentialsUseCase = listInstanceCredentialsUseCase;
         this.issueAccountOrInstanceCredentialUseCase = issueAccountOrInstanceCredentialUseCase;
         this.changeRegionalCredentialUseCase = changeRegionalCredentialUseCase;
         this.registerApplicationUseCase = registerApplicationUseCase;
@@ -144,8 +146,7 @@ public class IdentityAdministration {
 
     @GetMapping("/regions")
     public Page<EnrollmentCatalog.Region> regions(@AuthenticationPrincipal Jwt jwt) {
-        enrollmentCatalog.requireRegionAdmin(UUID.fromString(jwt.getSubject()));
-        return new Page<>(enrollmentCatalog.regions());
+        return new Page<>(listRegionsUseCase.execute(UUID.fromString(jwt.getSubject())));
     }
 
     @PostMapping("/regions/{regionId}/instances")
@@ -195,17 +196,11 @@ public class IdentityAdministration {
         @PathVariable String region,
         @PathVariable UUID clientId
     ) {
-        enrollmentCatalog.requireRegionAdmin(UUID.fromString(jwt.getSubject()));
-        if (!enrollmentCatalog.hasInstance(
-            region,
-            clientId
-        )) throw new NoSuchElementException();
-        return new Page<>(
-                identityDirectory.accounts().stream()
-                        .filter(account -> account.clientId().equals(clientId))
-                        .findFirst()
-                        .orElseThrow()
-                        .credentials());
+        return new Page<>(listInstanceCredentialsUseCase.execute(
+                UUID.fromString(jwt.getSubject()),
+                region,
+                clientId
+        ));
     }
 
     @PostMapping("/regions/{region}/instances/{clientId}/credentials/{credentialId}/replacement")

@@ -15,7 +15,10 @@ public class BaselineCalculator {
     private final CostFunction costFunction;
     private final CandidateStateGenerator candidateStateGenerator;
 
-    public BaselineCalculator(CostFunction costFunction, CandidateStateGenerator candidateStateGenerator) {
+    public BaselineCalculator(
+        CostFunction costFunction,
+        CandidateStateGenerator candidateStateGenerator
+    ) {
         this.costFunction = costFunction;
         this.candidateStateGenerator = candidateStateGenerator;
     }
@@ -30,7 +33,12 @@ public class BaselineCalculator {
                 : scenario.baselines();
 
         return baselineTypes.stream()
-                .map(type -> calculateBaseline(type, scenario, objectClass, currentState))
+                .map(type -> calculateBaseline(
+                    type,
+                    scenario,
+                    objectClass,
+                    currentState
+                ))
                 .toList();
     }
 
@@ -41,11 +49,28 @@ public class BaselineCalculator {
             ObjectState currentState
     ) {
         ObjectState state = switch (type) {
-            case NO_REPLICATION -> noReplicationState(scenario, objectClass, currentState);
-            case FULL_REPLICATION -> fullReplicationState(scenario, objectClass, currentState);
-            case STATIC_PLACEMENT -> candidateStateGenerator.withRouting(scenario, objectClass, currentState);
+            case NO_REPLICATION -> noReplicationState(
+                scenario,
+                objectClass,
+                currentState
+            );
+            case FULL_REPLICATION -> fullReplicationState(
+                scenario,
+                objectClass,
+                currentState
+            );
+            case STATIC_PLACEMENT -> candidateStateGenerator.withRouting(
+                scenario,
+                objectClass,
+                currentState
+            );
         };
-        CostBreakdown costBreakdown = costFunction.evaluate(scenario, objectClass, state, currentState);
+        CostBreakdown costBreakdown = costFunction.evaluate(
+            scenario,
+            objectClass,
+            state,
+            currentState
+        );
         ObjectState evaluatedState = new ObjectState(
                 state.placedRegions(),
                 state.routeByRequestRegion(),
@@ -53,7 +78,11 @@ public class BaselineCalculator {
                 state.consistencyMode(),
                 costBreakdown
         );
-        return new BaselineResult(type, evaluatedState, costBreakdown.totalCost());
+        return new BaselineResult(
+            type,
+            evaluatedState,
+            costBreakdown.totalCost()
+        );
     }
 
     private ObjectState noReplicationState(
@@ -71,7 +100,11 @@ public class BaselineCalculator {
                 currentState.consistencyMode(),
                 null
         );
-        return candidateStateGenerator.withRouting(scenario, objectClass, baselineState);
+        return candidateStateGenerator.withRouting(
+            scenario,
+            objectClass,
+            baselineState
+        );
     }
 
     private ObjectState fullReplicationState(
@@ -86,6 +119,10 @@ public class BaselineCalculator {
                 currentState.consistencyMode(),
                 null
         );
-        return candidateStateGenerator.withRouting(scenario, objectClass, baselineState);
+        return candidateStateGenerator.withRouting(
+            scenario,
+            objectClass,
+            baselineState
+        );
     }
 }

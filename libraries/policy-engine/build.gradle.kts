@@ -24,3 +24,5 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
 }
+
+apply(from = rootProject.file("gradle/source-rules.gradle.kts"))

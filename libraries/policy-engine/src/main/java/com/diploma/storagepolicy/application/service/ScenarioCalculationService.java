@@ -46,12 +46,27 @@ public class ScenarioCalculationService implements CalculationUseCase {
         CostFunction cost = new CostFunction();
         CandidateStateGenerator candidates = new CandidateStateGenerator();
         return new ScenarioCalculationService(
-                new ScenarioValidator(), cost, candidates,
-                new ReplicationEvaluator(cost, candidates),
-                new DeletionEvaluator(cost, candidates),
-                new CompressionEvaluator(cost, candidates),
-                new BaselineCalculator(cost, candidates), new RuleGenerator()
-        );
+                    new ScenarioValidator(),
+                    cost,
+                    candidates,
+                    new ReplicationEvaluator(
+                        cost,
+                        candidates
+                    ),
+                    new DeletionEvaluator(
+                        cost,
+                        candidates
+                    ),
+                    new CompressionEvaluator(
+                        cost,
+                        candidates
+                    ),
+                    new BaselineCalculator(
+                        cost,
+                        candidates
+                    ),
+                    new RuleGenerator()
+                );
     }
 
     public ScenarioCalculationService(
@@ -86,17 +101,47 @@ public class ScenarioCalculationService implements CalculationUseCase {
         List<BaselineComparisonResult> baselineComparison = new ArrayList<>();
 
         for (ObjectClassProfile objectClass : scenario.objectClasses()) {
-            ObjectState currentState = initialCurrentState(scenario, objectClass);
-            ObjectState currentStateWithCost = evaluateState(scenario, objectClass, currentState, currentState);
-            ObjectState recommendedState = selectRecommendedState(scenario, objectClass, currentStateWithCost);
+            ObjectState currentState = initialCurrentState(
+                scenario,
+                objectClass
+            );
+            ObjectState currentStateWithCost = evaluateState(
+                scenario,
+                objectClass,
+                currentState,
+                currentState
+            );
+            ObjectState recommendedState = selectRecommendedState(
+                scenario,
+                objectClass,
+                currentStateWithCost
+            );
 
-            recommendedStates.add(new RecommendedStateResult(objectClass.name(), currentStateWithCost, recommendedState));
-            rules.addAll(ruleGenerator.generate(objectClass, currentStateWithCost, recommendedState));
-            baselineComparison.addAll(calculateBaselines(scenario, objectClass, currentStateWithCost, recommendedState));
+            recommendedStates.add(new RecommendedStateResult(
+                objectClass.name(),
+                currentStateWithCost,
+                recommendedState
+            ));
+            rules.addAll(ruleGenerator.generate(
+                objectClass,
+                currentStateWithCost,
+                recommendedState
+            ));
+            baselineComparison.addAll(calculateBaselines(
+                scenario,
+                objectClass,
+                currentStateWithCost,
+                recommendedState
+            ));
         }
 
         CalculationMetrics metrics = metrics(recommendedStates);
-        CalculationSummary summary = summary(recommendedStates, rules, baselineComparison, metrics.totalCost());
+        CalculationSummary summary = summary(
+            recommendedStates,
+            rules,
+            baselineComparison,
+            metrics.totalCost()
+        );
 
         return new CalculationResult(
                 STATUS_OK,
@@ -110,8 +155,23 @@ public class ScenarioCalculationService implements CalculationUseCase {
     }
 
     private CalculationResult invalidResult(ValidationResult validationResult) {
-        CalculationSummary summary = new CalculationSummary(0, 0, 0, 0, 0);
-        CalculationMetrics metrics = new CalculationMetrics(0, 0, 0, 0, 0, 0, 0, 0);
+        CalculationSummary summary = new CalculationSummary(
+            0,
+            0,
+            0,
+            0,
+            0
+        );
+        CalculationMetrics metrics = new CalculationMetrics(
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+        );
         return new CalculationResult(
                 STATUS_VALIDATION_FAILED,
                 summary,
@@ -123,8 +183,14 @@ public class ScenarioCalculationService implements CalculationUseCase {
         );
     }
 
-    private ObjectState initialCurrentState(Scenario scenario, ObjectClassProfile objectClass) {
-        int replicaCount = Math.max(1, objectClass.minReplicas());
+    private ObjectState initialCurrentState(
+        Scenario scenario,
+        ObjectClassProfile objectClass
+    ) {
+        int replicaCount = Math.max(
+            1,
+            objectClass.minReplicas()
+        );
         List<String> placedRegions = scenario.regions().stream()
                 .limit(replicaCount)
                 .map(Region::code)
@@ -143,7 +209,11 @@ public class ScenarioCalculationService implements CalculationUseCase {
                 ConsistencyMode.ASYNC,
                 null
         );
-        return candidateStateGenerator.withRouting(scenario, objectClass, state);
+        return candidateStateGenerator.withRouting(
+            scenario,
+            objectClass,
+            state
+        );
     }
 
     private ObjectState selectRecommendedState(
@@ -152,9 +222,21 @@ public class ScenarioCalculationService implements CalculationUseCase {
             ObjectState currentStateWithCost
     ) {
         List<EvaluationResult> candidates = new ArrayList<>();
-        replicationEvaluator.evaluateBestAddition(scenario, objectClass, currentStateWithCost).ifPresent(candidates::add);
-        deletionEvaluator.evaluateBestDeletion(scenario, objectClass, currentStateWithCost).ifPresent(candidates::add);
-        compressionEvaluator.evaluateBestCompression(scenario, objectClass, currentStateWithCost).ifPresent(candidates::add);
+        replicationEvaluator.evaluateBestAddition(
+            scenario,
+            objectClass,
+            currentStateWithCost
+        ).ifPresent(candidates::add);
+        deletionEvaluator.evaluateBestDeletion(
+            scenario,
+            objectClass,
+            currentStateWithCost
+        ).ifPresent(candidates::add);
+        compressionEvaluator.evaluateBestCompression(
+            scenario,
+            objectClass,
+            currentStateWithCost
+        ).ifPresent(candidates::add);
 
         return candidates.stream()
                 .min(Comparator.comparingDouble(EvaluationResult::candidateCost))
@@ -168,8 +250,17 @@ public class ScenarioCalculationService implements CalculationUseCase {
             ObjectState state,
             ObjectState currentState
     ) {
-        ObjectState routedState = candidateStateGenerator.withRouting(scenario, objectClass, state);
-        CostBreakdown costBreakdown = costFunction.evaluate(scenario, objectClass, routedState, currentState);
+        ObjectState routedState = candidateStateGenerator.withRouting(
+            scenario,
+            objectClass,
+            state
+        );
+        CostBreakdown costBreakdown = costFunction.evaluate(
+            scenario,
+            objectClass,
+            routedState,
+            currentState
+        );
         return new ObjectState(
                 routedState.placedRegions(),
                 routedState.routeByRequestRegion(),
@@ -185,8 +276,16 @@ public class ScenarioCalculationService implements CalculationUseCase {
             ObjectState currentState,
             ObjectState recommendedState
     ) {
-        return baselineCalculator.calculate(scenario, objectClass, currentState).stream()
-                .map(result -> toBaselineComparison(objectClass, recommendedState, result))
+        return baselineCalculator.calculate(
+            scenario,
+            objectClass,
+            currentState
+        ).stream()
+                .map(result -> toBaselineComparison(
+                    objectClass,
+                    recommendedState,
+                    result
+                ))
                 .toList();
     }
 

@@ -7,6 +7,8 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Types;
+import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -15,8 +17,30 @@ class JdbcEvaluationRequests implements EvaluationRequests {
     private static final int PAGE_SIZE = 50;
     private final JdbcClient jdbcClient;
 
-    JdbcEvaluationRequests(JdbcClient jdbcClient) {
+    private final EvaluationSignals evaluationSignals;
+
+    JdbcEvaluationRequests(
+        JdbcClient jdbcClient,
+        EvaluationSignals evaluationSignals
+    ) {
         this.jdbcClient = jdbcClient;
+        this.evaluationSignals = evaluationSignals;
+    }
+
+    @Override
+    public void submit(
+        UUID actor,
+        UUID requestId,
+        Map<String, ?> scope
+    ) {
+        evaluationSignals.scan(
+            requestId,
+            actor,
+            scope,
+            "MANUAL",
+            Instant.now(),
+            evaluationSignals.version()
+        );
     }
 
     @Override
