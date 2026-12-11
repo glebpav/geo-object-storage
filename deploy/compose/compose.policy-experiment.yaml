@@ -1,0 +1,40 @@
+# Binds verified host-built jars. Each experiment runtime has a separate local image tag.
+x-runtime: &runtime
+  build: !reset null
+  user: "10001:10001"
+  entrypoint: ["java", "-jar", "/app/service.jar"]
+x-addresses: &addresses
+  IDENTITY_ISSUER: https://localhost:28447
+  REGION_ENDPOINTS: A=https://localhost:28444
+services:
+  identity:
+    <<: *runtime
+    image: geo-object-storage/experiment-identity:java25
+    environment:
+      <<: *addresses
+    volumes: ["../../apps/identity-service/build/libs/app.jar:/app/service.jar:ro"]
+  control-a:
+    <<: *runtime
+    image: geo-object-storage/experiment-control:java25
+    environment:
+      <<: *addresses
+      DOWNLOAD_ORIGIN: https://localhost:28443
+    volumes: ["../../apps/storage-control-service/build/libs/app.jar:/app/service.jar:ro"]
+  storage-a1:
+    <<: *runtime
+    image: geo-object-storage/experiment-region:java25
+    environment:
+      <<: *addresses
+    volumes: ["../../apps/regional-storage-service/build/libs/app.jar:/app/service.jar:ro"]
+  policy:
+    <<: *runtime
+    image: geo-object-storage/experiment-policy:java25
+    environment:
+      <<: *addresses
+    volumes: ["../../apps/storage-policy-service/build/libs/app.jar:/app/service.jar:ro"]
+  control:
+    ports: !override ["127.0.0.1:28443:443"]
+  regional-a:
+    ports: !override ["127.0.0.1:28444:443"]
+  identity-public:
+    ports: !override ["127.0.0.1:28447:443"]

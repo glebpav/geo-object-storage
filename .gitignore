@@ -6,3 +6,5 @@ target/
 node_modules/
 dist/
 /deploy/compose/.local/
+__pycache__/
+*.py[cod]

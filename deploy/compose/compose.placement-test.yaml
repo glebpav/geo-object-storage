@@ -1,0 +1,14 @@
+# Overlay only during the operator-authorized fault window. Deploy with --no-deps.
+services:
+  placement-fault:
+    image: eclipse-temurin:25-jre
+    entrypoint: ["java","-Xmx96m","-Djdk.httpclient.allowRestrictedHeaders=host","-cp","/probe/classes","com.diploma.storage.probes.PlacementFaultGateway"]
+    volumes:
+      - ../../apps/regional-storage-service/build/stage02-probes:/probe:ro
+      - ${GEO_FAULT_DIR:?fault fixture directory}:/signals
+  storage-c1:
+    image: ${GEO_C1_IMAGE:?existing regional image}
+    environment:
+      CONTROL_URL: http://placement-fault:18080
+    volumes:
+      - ${GEO_FAULT_DIR:?fault fixture directory}/sources.tsv:/run/secrets/sources.tsv:ro

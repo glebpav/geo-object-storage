@@ -1,0 +1,19 @@
+{
+  "revisionId": "d3574e63-0745-4255-96b6-78e41d49d7af",
+  "jobId": "0fb75deb-fa5c-34be-9774-c0d6dafe9c2c",
+  "firstContainer": "6d63425a4886",
+  "secondContainer": "064cf4ca5002",
+  "firstExitCode": 137,
+  "secondsUntilRedelivery": 3.38,
+  "modelJobOutboxRows": 1,
+  "plans": 1,
+  "stepIds": [
+    "4cffa8ec-7c53-4bbd-822f-a108af510f07",
+    "e32b9f8e-ef56-472a-b648-e4f77df1dfd5"
+  ],
+  "observedRequests": [
+    "FIRST GET /internal/v1/evaluations/0fb75deb-fa5c-34be-9774-c0d6dafe9c2c/input 200",
+    "FIRST POST /internal/v1/evaluations/0fb75deb-fa5c-34be-9774-c0d6dafe9c2c/result 200",
+    "SECOND GET /internal/v1/evaluations/0fb75deb-fa5c-34be-9774-c0d6dafe9c2c/input 204"
+  ]
+}

@@ -1,0 +1,25 @@
+name: geo-storage-reads-benchmark
+x-proxy: &proxy
+  image: nginx:alpine@sha256:df221db836e1754089190208cee7eeda94f233197056426eda74a43ab1abeac2
+  ports: ["127.0.0.1::443"]
+  volumes:
+    - ./.local/transport/ca.pem:/etc/geo/ca.pem:ro
+    - ./config/benchmark.template:/etc/nginx/templates/default.conf.template:ro
+    - ./.local/tls.pem:/etc/geo/tls.pem:ro
+    - ./.local/tls-key.pem:/etc/geo/tls-key.pem:ro
+  networks: [storage]
+services:
+  one:
+    <<: *proxy
+    environment:
+      UPSTREAM_SERVERS: "server storage-b1:8080;"
+      NGINX_ENVSUBST_FILTER: ^UPSTREAM_SERVERS$
+  two:
+    <<: *proxy
+    environment:
+      UPSTREAM_SERVERS: "server storage-b1:8080; server storage-b2:8080;"
+      NGINX_ENVSUBST_FILTER: ^UPSTREAM_SERVERS$
+networks:
+  storage:
+    external: true
+    name: ${GEO_TARGET_NETWORK:?Set the existing demo network}

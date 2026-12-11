@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Use a real publication in C and an isolated class fixture to verify model jobs and optional placement."""
 import argparse
+import gzip
 import json
 import runpy
 import subprocess
@@ -44,23 +45,28 @@ def main():
     with probe.client.open(request,timeout=20) as response:
         revision=uuid.UUID(json.load(response)['revisionId'])
     until(f"select state from evaluation_job where revision_id='{revision}' and cause='FIRST_PUBLICATION'",'ACCEPTED')
-    job,storage_class=uuid.uuid4(),uuid.uuid4()
-    sql(f"""BEGIN;
-        INSERT INTO storage_class VALUES ('{storage_class}','fixture-{storage_class}');
-        INSERT INTO storage_class_version VALUES ('{storage_class}',1,3,3,'A,B,C',true);
-        UPDATE object_head SET storage_class_id='{storage_class}' WHERE current_revision_id='{revision}';
-        INSERT INTO evaluation_job(job_id,revision_id,class_id,class_version,config_version,cause,state,requested_at)
-          VALUES ('{job}','{revision}','{storage_class}',1,1,'CLASS_CHANGED','QUEUED',now());
-        INSERT INTO outbox(id,destination,partition_key,payload,created_at)
-          SELECT gen_random_uuid(),'model.jobs','{job}','{{"jobId":"{job}"}}',now() FROM generate_series(1,2);
-        COMMIT;""")
+    # Change the class through the same two API calls used by the console.
+    _,_,klass=probe.request(center+'/v1/admin/storage-classes',method='POST',headers=owner,
+        payload={'name':'fixture-'+str(uuid.uuid4()),'minReplicas':3,'maxReplicas':3,
+                 'allowedRegions':['A','B','C'],'demandProfile':{}},expect=(201,))
+    storage_class=uuid.UUID(json.loads(klass)['id'])
+    probe.request(center+f'/v1/buckets/{bucket}/storage-class?key=policy-fixture',
+        method='PUT',headers=owner,payload={'expectedRevision':str(revision),'classId':str(storage_class)},
+        expect=(204,))
+    criteria=f"revision_id='{revision}' AND class_id='{storage_class}'"
+    until("SELECT count(*) FROM evaluation_job WHERE "+criteria,'1')
+    job=uuid.UUID(sql("SELECT job_id FROM evaluation_job WHERE "+criteria))
+    sql(f"""INSERT INTO outbox(id,destination,partition_key,payload,created_at)
+        VALUES (gen_random_uuid(),'model.jobs','{job}','{{"jobId":"{job}"}}',now())""")
     until(f"select count(*) from policy_plan where job_id='{job}'",'1')
-    until(f"select string_agg(target_region,',' order by target_region) from policy_step where plan_id=(select id from policy_plan where job_id='{job}')","A,B")
+    until(f"select string_agg(target_region,',' order by target_region) from policy_step where kind='COPY' and plan_id=(select id from policy_plan where job_id='{job}')","A,B")
     print("PASS: one immutable snapshot/plan after duplicate job, initial copy C, minimum three selects both A and B.")
     if args.execute:
-        until(f"select count(*) from object_representation where revision_id='{revision}' and state='READY'",'3')
+        until(f"select count(distinct region_id) from object_representation where revision_id='{revision}' and state='READY'",'3')
         for region in regions:
             _,headers,data=probe.request(region+object_path+'&refresh=true',headers=owner)
+            if headers['X-Profile']=='GZIP':
+                data=gzip.decompress(data)
             assert headers['X-Revision-Id']==str(revision) and data==payload
         print("PASS: registered A, B and C each serve the same revision and original bytes.")
 

@@ -1,0 +1,536 @@
+{
+  "initial" : {
+    "historyBeforeConfigured" : {
+      "reason" : "RESTORE_CONSTRAINTS",
+      "deficit" : 0,
+      "cost" : 0.009788400449677265,
+      "regions" : [ "A", "C" ],
+      "source" : "CLASS_HISTORY"
+    },
+    "configured" : {
+      "reason" : "RESTORE_CONSTRAINTS",
+      "deficit" : 0,
+      "cost" : 0.009738087372001564,
+      "regions" : [ "B", "C" ],
+      "source" : "CONFIGURED"
+    },
+    "unknown" : {
+      "reason" : "RESTORE_CONSTRAINTS",
+      "deficit" : 0,
+      "cost" : 8.129618902153959E-4,
+      "regions" : [ "B", "C" ],
+      "source" : "UNKNOWN"
+    }
+  },
+  "runs" : {
+    "periodic" : {
+      "jobsIncludingFirst" : 9,
+      "responseHoursToHour14Shift" : 4,
+      "plannedTransferBytes" : 268435456,
+      "readyAfterSimulatedCompletion" : [ 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2 ],
+      "events" : [ {
+        "regions" : [ "A", "B" ],
+        "reasons" : [ "PERIODIC" ],
+        "hour" : 6,
+        "after" : 2,
+        "before" : 2,
+        "copiedBytes" : 67108864
+      }, {
+        "regions" : [ "A", "B" ],
+        "reasons" : [ "PERIODIC" ],
+        "hour" : 12,
+        "after" : 2,
+        "before" : 2,
+        "copiedBytes" : 0
+      }, {
+        "regions" : [ "A", "B" ],
+        "reasons" : [ "PERIODIC" ],
+        "hour" : 18,
+        "after" : 2,
+        "before" : 2,
+        "copiedBytes" : 0
+      }, {
+        "regions" : [ "A", "B" ],
+        "reasons" : [ "MISSING_REPLICA", "PERIODIC" ],
+        "hour" : 24,
+        "after" : 2,
+        "before" : 1,
+        "copiedBytes" : 67108864
+      }, {
+        "regions" : [ "A", "B" ],
+        "reasons" : [ "PERIODIC" ],
+        "hour" : 30,
+        "after" : 2,
+        "before" : 2,
+        "copiedBytes" : 0
+      }, {
+        "regions" : [ "A", "B" ],
+        "reasons" : [ "PERIODIC" ],
+        "hour" : 36,
+        "after" : 2,
+        "before" : 2,
+        "copiedBytes" : 0
+      }, {
+        "regions" : [ "A", "C" ],
+        "reasons" : [ "PERIODIC" ],
+        "hour" : 42,
+        "after" : 2,
+        "before" : 2,
+        "copiedBytes" : 67108864
+      }, {
+        "regions" : [ "A", "C" ],
+        "reasons" : [ "PERIODIC" ],
+        "hour" : 48,
+        "after" : 2,
+        "before" : 2,
+        "copiedBytes" : 0
+      } ],
+      "solverP50Ms" : 0.096291,
+      "solverP95Ms" : 0.153584
+    },
+    "inputTrace" : [ {
+      "hour" : 1,
+      "reads" : {
+        "A" : 90,
+        "B" : 10
+      },
+      "complete" : true
+    }, {
+      "hour" : 2,
+      "reads" : {
+        "A" : 90,
+        "B" : 10
+      },
+      "complete" : true
+    }, {
+      "hour" : 3,
+      "reads" : {
+        "A" : 90,
+        "B" : 10
+      },
+      "complete" : true
+    }, {
+      "hour" : 4,
+      "reads" : {
+        "A" : 90,
+        "B" : 10
+      },
+      "complete" : true
+    }, {
+      "hour" : 5,
+      "reads" : {
+        "A" : 90,
+        "B" : 10
+      },
+      "complete" : true
+    }, {
+      "hour" : 6,
+      "reads" : {
+        "A" : 90,
+        "B" : 10
+      },
+      "complete" : true
+    }, {
+      "hour" : 7,
+      "reads" : {
+        "A" : 90,
+        "B" : 10
+      },
+      "complete" : true
+    }, {
+      "hour" : 8,
+      "reads" : {
+        "A" : 90,
+        "B" : 10
+      },
+      "complete" : true
+    }, {
+      "hour" : 9,
+      "reads" : {
+        "A" : 90,
+        "B" : 10
+      },
+      "complete" : true
+    }, {
+      "hour" : 10,
+      "reads" : {
+        "A" : 90,
+        "B" : 10
+      },
+      "complete" : true
+    }, {
+      "hour" : 11,
+      "reads" : {
+        "A" : 90,
+        "B" : 10
+      },
+      "complete" : true
+    }, {
+      "hour" : 12,
+      "reads" : {
+        "A" : 90,
+        "B" : 10
+      },
+      "complete" : true
+    }, {
+      "hour" : 13,
+      "reads" : {
+        "A" : 90,
+        "B" : 10
+      },
+      "complete" : true
+    }, {
+      "hour" : 14,
+      "reads" : {
+        "A" : 5,
+        "B" : 95
+      },
+      "complete" : true
+    }, {
+      "hour" : 15,
+      "reads" : {
+        "A" : 5,
+        "B" : 95
+      },
+      "complete" : true
+    }, {
+      "hour" : 16,
+      "reads" : {
+        "A" : 5,
+        "B" : 95
+      },
+      "complete" : true
+    }, {
+      "hour" : 17,
+      "reads" : {
+        "A" : 5,
+        "B" : 95
+      },
+      "complete" : true
+    }, {
+      "hour" : 18,
+      "reads" : {
+        "A" : 5,
+        "B" : 95
+      },
+      "complete" : true
+    }, {
+      "hour" : 19,
+      "reads" : {
+        "A" : 5,
+        "B" : 95
+      },
+      "complete" : true
+    }, {
+      "hour" : 20,
+      "reads" : {
+        "A" : 5,
+        "B" : 95
+      },
+      "complete" : true
+    }, {
+      "hour" : 21,
+      "reads" : {
+        "A" : 5,
+        "B" : 95
+      },
+      "complete" : true
+    }, {
+      "hour" : 22,
+      "reads" : {
+        "A" : 5,
+        "B" : 95
+      },
+      "complete" : true
+    }, {
+      "hour" : 23,
+      "reads" : {
+        "A" : 5,
+        "B" : 95
+      },
+      "complete" : true
+    }, {
+      "hour" : 24,
+      "reads" : {
+        "A" : 5,
+        "B" : 95
+      },
+      "complete" : true
+    }, {
+      "hour" : 25,
+      "reads" : {
+        "A" : 5,
+        "B" : 95
+      },
+      "complete" : true
+    }, {
+      "hour" : 26,
+      "reads" : {
+        "A" : 5,
+        "B" : 95
+      },
+      "complete" : true
+    }, {
+      "hour" : 27,
+      "reads" : {
+        "A" : 5,
+        "B" : 95
+      },
+      "complete" : true
+    }, {
+      "hour" : 28,
+      "reads" : {
+        "A" : 5,
+        "B" : 95
+      },
+      "complete" : true
+    }, {
+      "hour" : 29,
+      "reads" : {
+        "A" : 5,
+        "B" : 95
+      },
+      "complete" : true
+    }, {
+      "hour" : 30,
+      "reads" : { },
+      "complete" : true
+    }, {
+      "hour" : 31,
+      "reads" : { },
+      "complete" : false
+    }, {
+      "hour" : 32,
+      "reads" : { },
+      "complete" : true
+    }, {
+      "hour" : 33,
+      "reads" : { },
+      "complete" : true
+    }, {
+      "hour" : 34,
+      "reads" : { },
+      "complete" : true
+    }, {
+      "hour" : 35,
+      "reads" : { },
+      "complete" : true
+    }, {
+      "hour" : 36,
+      "reads" : { },
+      "complete" : true
+    }, {
+      "hour" : 37,
+      "reads" : {
+        "A" : 30,
+        "C" : 190
+      },
+      "complete" : true
+    }, {
+      "hour" : 38,
+      "reads" : {
+        "A" : 30,
+        "C" : 190
+      },
+      "complete" : true
+    }, {
+      "hour" : 39,
+      "reads" : {
+        "A" : 30,
+        "C" : 190
+      },
+      "complete" : true
+    }, {
+      "hour" : 40,
+      "reads" : {
+        "A" : 30,
+        "C" : 190
+      },
+      "complete" : true
+    }, {
+      "hour" : 41,
+      "reads" : {
+        "A" : 30,
+        "C" : 190
+      },
+      "complete" : true
+    }, {
+      "hour" : 42,
+      "reads" : {
+        "A" : 30,
+        "C" : 190
+      },
+      "complete" : true
+    }, {
+      "hour" : 43,
+      "reads" : {
+        "A" : 30,
+        "C" : 190
+      },
+      "complete" : true
+    }, {
+      "hour" : 44,
+      "reads" : {
+        "A" : 30,
+        "C" : 190
+      },
+      "complete" : true
+    }, {
+      "hour" : 45,
+      "reads" : {
+        "A" : 30,
+        "C" : 190
+      },
+      "complete" : true
+    }, {
+      "hour" : 46,
+      "reads" : {
+        "A" : 30,
+        "C" : 190
+      },
+      "complete" : true
+    }, {
+      "hour" : 47,
+      "reads" : {
+        "A" : 30,
+        "C" : 190
+      },
+      "complete" : true
+    }, {
+      "hour" : 48,
+      "reads" : {
+        "A" : 30,
+        "C" : 190
+      },
+      "complete" : true
+    } ],
+    "event" : {
+      "jobsIncludingFirst" : 5,
+      "responseHoursToHour14Shift" : 1,
+      "plannedTransferBytes" : 268435456,
+      "readyAfterSimulatedCompletion" : [ 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2 ],
+      "events" : [ {
+        "regions" : [ "A", "B" ],
+        "reasons" : [ "GEOGRAPHY" ],
+        "hour" : 15,
+        "after" : 2,
+        "before" : 2,
+        "copiedBytes" : 67108864
+      }, {
+        "regions" : [ "A", "B" ],
+        "reasons" : [ "MISSING_REPLICA" ],
+        "hour" : 24,
+        "after" : 2,
+        "before" : 1,
+        "copiedBytes" : 67108864
+      }, {
+        "regions" : [ "A", "B" ],
+        "reasons" : [ "INTENSITY", "IDLE" ],
+        "hour" : 33,
+        "after" : 2,
+        "before" : 2,
+        "copiedBytes" : 0
+      }, {
+        "regions" : [ "A", "C" ],
+        "reasons" : [ "INTENSITY", "GEOGRAPHY" ],
+        "hour" : 38,
+        "after" : 2,
+        "before" : 2,
+        "copiedBytes" : 67108864
+      } ],
+      "solverP50Ms" : 0.075625,
+      "solverP95Ms" : 0.087334
+    },
+    "combined" : {
+      "jobsIncludingFirst" : 10,
+      "responseHoursToHour14Shift" : 1,
+      "plannedTransferBytes" : 268435456,
+      "readyAfterSimulatedCompletion" : [ 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2 ],
+      "events" : [ {
+        "regions" : [ "A", "B" ],
+        "reasons" : [ "PERIODIC" ],
+        "hour" : 6,
+        "after" : 2,
+        "before" : 2,
+        "copiedBytes" : 67108864
+      }, {
+        "regions" : [ "A", "B" ],
+        "reasons" : [ "PERIODIC" ],
+        "hour" : 12,
+        "after" : 2,
+        "before" : 2,
+        "copiedBytes" : 0
+      }, {
+        "regions" : [ "A", "B" ],
+        "reasons" : [ "GEOGRAPHY" ],
+        "hour" : 15,
+        "after" : 2,
+        "before" : 2,
+        "copiedBytes" : 0
+      }, {
+        "regions" : [ "A", "B" ],
+        "reasons" : [ "PERIODIC" ],
+        "hour" : 21,
+        "after" : 2,
+        "before" : 2,
+        "copiedBytes" : 0
+      }, {
+        "regions" : [ "A", "B" ],
+        "reasons" : [ "MISSING_REPLICA" ],
+        "hour" : 24,
+        "after" : 2,
+        "before" : 1,
+        "copiedBytes" : 67108864
+      }, {
+        "regions" : [ "A", "B" ],
+        "reasons" : [ "PERIODIC" ],
+        "hour" : 30,
+        "after" : 2,
+        "before" : 2,
+        "copiedBytes" : 0
+      }, {
+        "regions" : [ "A", "B" ],
+        "reasons" : [ "INTENSITY", "IDLE" ],
+        "hour" : 33,
+        "after" : 2,
+        "before" : 2,
+        "copiedBytes" : 0
+      }, {
+        "regions" : [ "A", "C" ],
+        "reasons" : [ "INTENSITY", "GEOGRAPHY" ],
+        "hour" : 38,
+        "after" : 2,
+        "before" : 2,
+        "copiedBytes" : 67108864
+      }, {
+        "regions" : [ "A", "C" ],
+        "reasons" : [ "PERIODIC" ],
+        "hour" : 44,
+        "after" : 2,
+        "before" : 2,
+        "copiedBytes" : 0
+      } ],
+      "solverP50Ms" : 0.068334,
+      "solverP95Ms" : 0.093125
+    },
+    "mandatoryOnly" : {
+      "jobsIncludingFirst" : 2,
+      "responseHoursToHour14Shift" : 10,
+      "plannedTransferBytes" : 134217728,
+      "readyAfterSimulatedCompletion" : [ 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2 ],
+      "events" : [ {
+        "regions" : [ "B", "C" ],
+        "reasons" : [ "MISSING_REPLICA" ],
+        "hour" : 24,
+        "after" : 2,
+        "before" : 1,
+        "copiedBytes" : 67108864
+      } ],
+      "solverP50Ms" : 0.064542,
+      "solverP95Ms" : 0.064542
+    }
+  },
+  "sourceBytes" : 67108864,
+  "minimumRegions" : 2,
+  "maximumRegions" : 2
+}

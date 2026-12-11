@@ -1,0 +1,16 @@
+{
+  "bucketId": "114fdc6d-af00-4709-9a9b-4162d8f3cf85",
+  "revisionId": "053f3ea6-ab0f-40a7-a040-ab0c832eca6e",
+  "operationId": "db13c591-9155-4226-9a71-21c7b00148ec",
+  "manualRequestId": "23349c31-ea75-4cad-9fa1-2784a960a9e5",
+  "logicalReadId": "51f7c548-221d-47fe-ac35-079db973295b",
+  "origin": "A",
+  "acceptedManualJobs": 1,
+  "servedReadsAfterTwoDeliveries": 1,
+  "secondsUntilConfirmedDeficit": 14.002,
+  "freshGetStatus": 503,
+  "statRevision": "053f3ea6-ab0f-40a7-a040-ab0c832eca6e",
+  "confirmedLossRows": 1,
+  "modelReason": "NO_READY_SOURCE",
+  "remainingDeficit": 1
+}

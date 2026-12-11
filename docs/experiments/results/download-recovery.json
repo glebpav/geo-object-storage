@@ -1,0 +1,49 @@
+{
+  "sourceSha256" : "6d09ebfee93e0ca70dd88478280514dbcca99de458f9752cb774ca31b1647d8f",
+  "sourceBytes" : 67108864,
+  "encodedBytes" : 18746382,
+  "rangeBytes" : 1048576,
+  "results" : {
+    "MATCHING_GZIP" : {
+      "wireBytes" : 18746382,
+      "repeatedBytes" : 0,
+      "firstOffsetInC" : 1048576,
+      "observedTempPeakBytes" : 85855246,
+      "tempCeilingBytes" : 85855246,
+      "observedHeapPeakBytes" : 27973584,
+      "published" : true,
+      "oldOrNewSha256" : "6d09ebfee93e0ca70dd88478280514dbcca99de458f9752cb774ca31b1647d8f"
+    },
+    "DIFFERENT_GZIP" : {
+      "wireBytes" : 19794958,
+      "repeatedBytes" : 1048576,
+      "firstOffsetInC" : 0,
+      "observedTempPeakBytes" : 85855246,
+      "tempCeilingBytes" : 85855246,
+      "observedHeapPeakBytes" : 30460112,
+      "published" : true,
+      "oldOrNewSha256" : "6d09ebfee93e0ca70dd88478280514dbcca99de458f9752cb774ca31b1647d8f"
+    },
+    "FULL_200" : {
+      "wireBytes" : 19794958,
+      "repeatedBytes" : 1048576,
+      "firstOffsetInC" : 1048576,
+      "observedTempPeakBytes" : 85855246,
+      "tempCeilingBytes" : 85855246,
+      "observedHeapPeakBytes" : 31488768,
+      "published" : true,
+      "oldOrNewSha256" : "6d09ebfee93e0ca70dd88478280514dbcca99de458f9752cb774ca31b1647d8f"
+    },
+    "REVOKED" : {
+      "wireBytes" : 1048576,
+      "repeatedBytes" : 0,
+      "firstOffsetInC" : 1048576,
+      "observedTempPeakBytes" : 1048576,
+      "tempCeilingBytes" : 1048576,
+      "observedHeapPeakBytes" : 12952072,
+      "published" : false,
+      "oldOrNewSha256" : "32dd0d20764bb03911b2a294ab3d5fded95e9164861e9e5491c2c7c215534ac3"
+    }
+  },
+  "maxJavaHeapBytes" : 41943040
+}

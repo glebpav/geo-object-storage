@@ -1,0 +1,1046 @@
+{
+  "passive" : {
+    "operations" : [ {
+      "operation" : 1,
+      "phase" : "initial",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 2,
+      "phase" : "initial",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "B",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 3,
+      "phase" : "initial",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 4,
+      "phase" : "initial",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "B",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 5,
+      "phase" : "initial",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 6,
+      "phase" : "initial",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "B",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 7,
+      "phase" : "initial",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 8,
+      "phase" : "initial",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "B",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 9,
+      "phase" : "initial",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 10,
+      "phase" : "initial",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "B",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 11,
+      "phase" : "initial",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 12,
+      "phase" : "initial",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "B",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 13,
+      "phase" : "initial",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 14,
+      "phase" : "initial",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "B",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 15,
+      "phase" : "initial",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 16,
+      "phase" : "initial",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "B",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 17,
+      "phase" : "initial",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 18,
+      "phase" : "initial",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "B",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 19,
+      "phase" : "initial",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 20,
+      "phase" : "initial",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "B",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 21,
+      "phase" : "initial",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 22,
+      "phase" : "initial",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "B",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 23,
+      "phase" : "initial",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 24,
+      "phase" : "initial",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "B",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 1,
+      "phase" : "B overloaded",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 2,
+      "phase" : "B overloaded",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 3,
+      "phase" : "B overloaded",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 4,
+      "phase" : "B overloaded",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 5,
+      "phase" : "B overloaded",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 6,
+      "phase" : "B overloaded",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 7,
+      "phase" : "B overloaded",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 8,
+      "phase" : "B overloaded",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 9,
+      "phase" : "B overloaded",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 10,
+      "phase" : "B overloaded",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 11,
+      "phase" : "B overloaded",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 12,
+      "phase" : "B overloaded",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 13,
+      "phase" : "B overloaded",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 14,
+      "phase" : "B overloaded",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 15,
+      "phase" : "B overloaded",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 16,
+      "phase" : "B overloaded",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 17,
+      "phase" : "B overloaded",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 18,
+      "phase" : "B overloaded",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 19,
+      "phase" : "B overloaded",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 20,
+      "phase" : "B overloaded",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 21,
+      "phase" : "B overloaded",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 22,
+      "phase" : "B overloaded",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 23,
+      "phase" : "B overloaded",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 24,
+      "phase" : "B overloaded",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 1,
+      "phase" : "new network",
+      "bytes" : 1024,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 8.488281
+    }, {
+      "operation" : 2,
+      "phase" : "new network",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "A",
+      "elapsedMs" : 2008.0
+    }, {
+      "operation" : 3,
+      "phase" : "new network",
+      "bytes" : 1024,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 8.488281
+    }, {
+      "operation" : 4,
+      "phase" : "new network",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "A",
+      "elapsedMs" : 2008.0
+    }, {
+      "operation" : 5,
+      "phase" : "new network",
+      "bytes" : 1024,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 8.488281
+    }, {
+      "operation" : 6,
+      "phase" : "new network",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "A",
+      "elapsedMs" : 2008.0
+    }, {
+      "operation" : 7,
+      "phase" : "new network",
+      "bytes" : 1024,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 8.488281
+    }, {
+      "operation" : 8,
+      "phase" : "new network",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "A",
+      "elapsedMs" : 2008.0
+    }, {
+      "operation" : 9,
+      "phase" : "new network",
+      "bytes" : 1024,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 8.488281
+    }, {
+      "operation" : 10,
+      "phase" : "new network",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "A",
+      "elapsedMs" : 2008.0
+    }, {
+      "operation" : 11,
+      "phase" : "new network",
+      "bytes" : 1024,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 8.488281
+    }, {
+      "operation" : 12,
+      "phase" : "new network",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "A",
+      "elapsedMs" : 2008.0
+    }, {
+      "operation" : 13,
+      "phase" : "new network",
+      "bytes" : 1024,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 8.488281
+    }, {
+      "operation" : 14,
+      "phase" : "new network",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "A",
+      "elapsedMs" : 2008.0
+    }, {
+      "operation" : 15,
+      "phase" : "new network",
+      "bytes" : 1024,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 8.488281
+    }, {
+      "operation" : 16,
+      "phase" : "new network",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "A",
+      "elapsedMs" : 2008.0
+    }, {
+      "operation" : 17,
+      "phase" : "new network",
+      "bytes" : 1024,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 8.488281
+    }, {
+      "operation" : 18,
+      "phase" : "new network",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "A",
+      "elapsedMs" : 2008.0
+    }, {
+      "operation" : 19,
+      "phase" : "new network",
+      "bytes" : 1024,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 8.488281
+    }, {
+      "operation" : 20,
+      "phase" : "new network",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "A",
+      "elapsedMs" : 2008.0
+    }, {
+      "operation" : 21,
+      "phase" : "new network",
+      "bytes" : 1024,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 8.488281
+    }, {
+      "operation" : 22,
+      "phase" : "new network",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "A",
+      "elapsedMs" : 2008.0
+    }, {
+      "operation" : 23,
+      "phase" : "new network",
+      "bytes" : 1024,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 8.488281
+    }, {
+      "operation" : 24,
+      "phase" : "new network",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "A",
+      "elapsedMs" : 2008.0
+    } ],
+    "probeBytes" : 0,
+    "probeCount" : 0
+  },
+  "shortBytes" : 1024,
+  "active" : {
+    "operations" : [ {
+      "operation" : 1,
+      "phase" : "initial",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 2,
+      "phase" : "initial",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "B",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 3,
+      "phase" : "initial",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 4,
+      "phase" : "initial",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 190.0
+    }, {
+      "operation" : 5,
+      "phase" : "initial",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 6,
+      "phase" : "initial",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 190.0
+    }, {
+      "operation" : 7,
+      "phase" : "initial",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 8,
+      "phase" : "initial",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 190.0
+    }, {
+      "operation" : 9,
+      "phase" : "initial",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 10,
+      "phase" : "initial",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 190.0
+    }, {
+      "operation" : 11,
+      "phase" : "initial",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 12,
+      "phase" : "initial",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 190.0
+    }, {
+      "operation" : 13,
+      "phase" : "initial",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 14,
+      "phase" : "initial",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 190.0
+    }, {
+      "operation" : 15,
+      "phase" : "initial",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 16,
+      "phase" : "initial",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 190.0
+    }, {
+      "operation" : 17,
+      "phase" : "initial",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 18,
+      "phase" : "initial",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 190.0
+    }, {
+      "operation" : 19,
+      "phase" : "initial",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 20,
+      "phase" : "initial",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 190.0
+    }, {
+      "operation" : 21,
+      "phase" : "initial",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 22,
+      "phase" : "initial",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 190.0
+    }, {
+      "operation" : 23,
+      "phase" : "initial",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 24,
+      "phase" : "initial",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 190.0
+    }, {
+      "operation" : 1,
+      "phase" : "B overloaded",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 2,
+      "phase" : "B overloaded",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "A",
+      "elapsedMs" : 8065.0
+    }, {
+      "operation" : 3,
+      "phase" : "B overloaded",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 4,
+      "phase" : "B overloaded",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "A",
+      "elapsedMs" : 8065.0
+    }, {
+      "operation" : 5,
+      "phase" : "B overloaded",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 6,
+      "phase" : "B overloaded",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "A",
+      "elapsedMs" : 8065.0
+    }, {
+      "operation" : 7,
+      "phase" : "B overloaded",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 8,
+      "phase" : "B overloaded",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "A",
+      "elapsedMs" : 8065.0
+    }, {
+      "operation" : 9,
+      "phase" : "B overloaded",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 10,
+      "phase" : "B overloaded",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "A",
+      "elapsedMs" : 8065.0
+    }, {
+      "operation" : 11,
+      "phase" : "B overloaded",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 12,
+      "phase" : "B overloaded",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "A",
+      "elapsedMs" : 8065.0
+    }, {
+      "operation" : 13,
+      "phase" : "B overloaded",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 14,
+      "phase" : "B overloaded",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 15,
+      "phase" : "B overloaded",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 16,
+      "phase" : "B overloaded",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 17,
+      "phase" : "B overloaded",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 18,
+      "phase" : "B overloaded",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 19,
+      "phase" : "B overloaded",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 20,
+      "phase" : "B overloaded",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 21,
+      "phase" : "B overloaded",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 22,
+      "phase" : "B overloaded",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 23,
+      "phase" : "B overloaded",
+      "bytes" : 1024,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 5.244141
+    }, {
+      "operation" : 24,
+      "phase" : "B overloaded",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 1005.0
+    }, {
+      "operation" : 1,
+      "phase" : "new network",
+      "bytes" : 1024,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 8.488281
+    }, {
+      "operation" : 2,
+      "phase" : "new network",
+      "bytes" : 4194304,
+      "region" : "B",
+      "fastest" : "A",
+      "elapsedMs" : 2008.0
+    }, {
+      "operation" : 3,
+      "phase" : "new network",
+      "bytes" : 1024,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 8.488281
+    }, {
+      "operation" : 4,
+      "phase" : "new network",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 145.0
+    }, {
+      "operation" : 5,
+      "phase" : "new network",
+      "bytes" : 1024,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 8.488281
+    }, {
+      "operation" : 6,
+      "phase" : "new network",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 145.0
+    }, {
+      "operation" : 7,
+      "phase" : "new network",
+      "bytes" : 1024,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 8.488281
+    }, {
+      "operation" : 8,
+      "phase" : "new network",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 145.0
+    }, {
+      "operation" : 9,
+      "phase" : "new network",
+      "bytes" : 1024,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 8.488281
+    }, {
+      "operation" : 10,
+      "phase" : "new network",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 145.0
+    }, {
+      "operation" : 11,
+      "phase" : "new network",
+      "bytes" : 1024,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 8.488281
+    }, {
+      "operation" : 12,
+      "phase" : "new network",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 145.0
+    }, {
+      "operation" : 13,
+      "phase" : "new network",
+      "bytes" : 1024,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 8.488281
+    }, {
+      "operation" : 14,
+      "phase" : "new network",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 145.0
+    }, {
+      "operation" : 15,
+      "phase" : "new network",
+      "bytes" : 1024,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 8.488281
+    }, {
+      "operation" : 16,
+      "phase" : "new network",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 145.0
+    }, {
+      "operation" : 17,
+      "phase" : "new network",
+      "bytes" : 1024,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 8.488281
+    }, {
+      "operation" : 18,
+      "phase" : "new network",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 145.0
+    }, {
+      "operation" : 19,
+      "phase" : "new network",
+      "bytes" : 1024,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 8.488281
+    }, {
+      "operation" : 20,
+      "phase" : "new network",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 145.0
+    }, {
+      "operation" : 21,
+      "phase" : "new network",
+      "bytes" : 1024,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 8.488281
+    }, {
+      "operation" : 22,
+      "phase" : "new network",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 145.0
+    }, {
+      "operation" : 23,
+      "phase" : "new network",
+      "bytes" : 1024,
+      "region" : "B",
+      "fastest" : "B",
+      "elapsedMs" : 8.488281
+    }, {
+      "operation" : 24,
+      "phase" : "new network",
+      "bytes" : 4194304,
+      "region" : "A",
+      "fastest" : "A",
+      "elapsedMs" : 145.0
+    } ],
+    "probeBytes" : 393216,
+    "probeCount" : 5
+  },
+  "largeBytes" : 4194304,
+  "operationsPerPhase" : 24,
+  "budgetPerMinute" : 393216,
+  "phases" : [ {
+    "name" : "initial",
+    "bootstrap" : "A",
+    "aMs" : 5.0,
+    "bMs" : 65.0,
+    "aMiBps" : 4.0,
+    "bMiBps" : 32.0
+  }, {
+    "name" : "B overloaded",
+    "bootstrap" : "A",
+    "aMs" : 5.0,
+    "bMs" : 65.0,
+    "aMiBps" : 4.0,
+    "bMiBps" : 0.5
+  }, {
+    "name" : "new network",
+    "bootstrap" : "B",
+    "aMs" : 20.0,
+    "bMs" : 8.0,
+    "aMiBps" : 32.0,
+    "bMiBps" : 2.0
+  } ]
+}

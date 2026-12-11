@@ -1,0 +1,683 @@
+{
+  "sourceBytes": 2097152,
+  "encodedBytes": 491290,
+  "predictedEncodedBytes": 1048576,
+  "assumedRatio": 2.0,
+  "observedRatio": 4.2687,
+  "sourceSha256": "35cc98f3f56307fbe400c41feb63849d2047ab97eb0ef5b916a0880dd073b686",
+  "firstDecision": "UNCHANGED",
+  "initialVersion": 3,
+  "experimentVersion": 4,
+  "operationId": "6373dcf6-5f50-4b21-b765-62101cdef734",
+  "revisionId": "55b890b7-7c37-4ae4-ab20-3660b7716a56",
+  "bucketId": "b2351bfc-82e0-450f-8dfa-30db6db6904c",
+  "representationId": "a430f001-9058-4c8a-ba91-4c2e7f423a55",
+  "runsPerSeries": 20,
+  "transition": [
+    {
+      "seconds": 0.623,
+      "readyRegions": 1,
+      "profile": "NONE"
+    },
+    {
+      "seconds": 1.179,
+      "readyRegions": 1,
+      "profile": "NONE"
+    },
+    {
+      "seconds": 1.675,
+      "readyRegions": 1,
+      "profile": "NONE"
+    },
+    {
+      "seconds": 2.123,
+      "readyRegions": 1,
+      "profile": "NONE"
+    },
+    {
+      "seconds": 2.59,
+      "readyRegions": 1,
+      "profile": "NONE"
+    },
+    {
+      "seconds": 3.055,
+      "readyRegions": 1,
+      "profile": "NONE"
+    },
+    {
+      "seconds": 3.546,
+      "readyRegions": 1,
+      "profile": "NONE"
+    },
+    {
+      "seconds": 4.045,
+      "readyRegions": 1,
+      "profile": "NONE"
+    },
+    {
+      "seconds": 4.759,
+      "readyRegions": 1,
+      "profile": "NONE"
+    },
+    {
+      "seconds": 5.79,
+      "readyRegions": 1,
+      "profile": "NONE"
+    },
+    {
+      "seconds": 6.246,
+      "readyRegions": 1,
+      "profile": "NONE"
+    },
+    {
+      "seconds": 6.655,
+      "readyRegions": 1,
+      "profile": "NONE"
+    },
+    {
+      "seconds": 7.086,
+      "readyRegions": 1,
+      "profile": "NONE"
+    },
+    {
+      "seconds": 7.489,
+      "readyRegions": 1,
+      "profile": "NONE"
+    },
+    {
+      "seconds": 7.913,
+      "readyRegions": 1,
+      "profile": "NONE"
+    },
+    {
+      "seconds": 8.378,
+      "readyRegions": 1,
+      "profile": "NONE"
+    },
+    {
+      "seconds": 8.809,
+      "readyRegions": 1,
+      "profile": "GZIP"
+    }
+  ],
+  "series": {
+    "region NONE": {
+      "p50Ms": 88.147,
+      "p95Ms": 162.187
+    },
+    "center+region NONE": {
+      "p50Ms": 106.747,
+      "p95Ms": 278.031
+    },
+    "region GZIP": {
+      "p50Ms": 13.161,
+      "p95Ms": 20.458
+    },
+    "center+region GZIP": {
+      "p50Ms": 23.338,
+      "p95Ms": 32.05
+    }
+  },
+  "samples": [
+    {
+      "profile": "NONE",
+      "via": "region",
+      "trial": 1,
+      "ms": 88.147,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "center+region",
+      "trial": 1,
+      "ms": 85.288,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "center+region",
+      "trial": 2,
+      "ms": 84.336,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "region",
+      "trial": 2,
+      "ms": 60.771,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "region",
+      "trial": 3,
+      "ms": 74.75,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "center+region",
+      "trial": 3,
+      "ms": 77.561,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "center+region",
+      "trial": 4,
+      "ms": 165.463,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "region",
+      "trial": 4,
+      "ms": 117.918,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "region",
+      "trial": 5,
+      "ms": 62.431,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "center+region",
+      "trial": 5,
+      "ms": 112.345,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "center+region",
+      "trial": 6,
+      "ms": 112.053,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "region",
+      "trial": 6,
+      "ms": 162.187,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "region",
+      "trial": 7,
+      "ms": 57.213,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "center+region",
+      "trial": 7,
+      "ms": 69.456,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "center+region",
+      "trial": 8,
+      "ms": 91.771,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "region",
+      "trial": 8,
+      "ms": 79.739,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "region",
+      "trial": 9,
+      "ms": 94.55,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "center+region",
+      "trial": 9,
+      "ms": 240.306,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "center+region",
+      "trial": 10,
+      "ms": 356.881,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "region",
+      "trial": 10,
+      "ms": 330.235,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "region",
+      "trial": 11,
+      "ms": 87.911,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "center+region",
+      "trial": 11,
+      "ms": 159.493,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "center+region",
+      "trial": 12,
+      "ms": 86.915,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "region",
+      "trial": 12,
+      "ms": 95.715,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "region",
+      "trial": 13,
+      "ms": 113.044,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "center+region",
+      "trial": 13,
+      "ms": 106.747,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "center+region",
+      "trial": 14,
+      "ms": 71.185,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "region",
+      "trial": 14,
+      "ms": 79.068,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "region",
+      "trial": 15,
+      "ms": 62.057,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "center+region",
+      "trial": 15,
+      "ms": 135.302,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "center+region",
+      "trial": 16,
+      "ms": 80.922,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "region",
+      "trial": 16,
+      "ms": 81.458,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "region",
+      "trial": 17,
+      "ms": 107.17,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "center+region",
+      "trial": 17,
+      "ms": 86.423,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "center+region",
+      "trial": 18,
+      "ms": 121.62,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "region",
+      "trial": 18,
+      "ms": 94.368,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "region",
+      "trial": 19,
+      "ms": 121.663,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "center+region",
+      "trial": 19,
+      "ms": 147.67,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "center+region",
+      "trial": 20,
+      "ms": 278.031,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "NONE",
+      "via": "region",
+      "trial": 20,
+      "ms": 110.752,
+      "wireBytes": 2097152
+    },
+    {
+      "profile": "GZIP",
+      "via": "region",
+      "trial": 1,
+      "ms": 26.521,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "center+region",
+      "trial": 1,
+      "ms": 47.993,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "center+region",
+      "trial": 2,
+      "ms": 32.05,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "region",
+      "trial": 2,
+      "ms": 17.642,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "region",
+      "trial": 3,
+      "ms": 17.851,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "center+region",
+      "trial": 3,
+      "ms": 24.293,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "center+region",
+      "trial": 4,
+      "ms": 22.881,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "region",
+      "trial": 4,
+      "ms": 13.984,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "region",
+      "trial": 5,
+      "ms": 14.639,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "center+region",
+      "trial": 5,
+      "ms": 28.002,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "center+region",
+      "trial": 6,
+      "ms": 29.98,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "region",
+      "trial": 6,
+      "ms": 13.91,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "region",
+      "trial": 7,
+      "ms": 14.42,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "center+region",
+      "trial": 7,
+      "ms": 23.146,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "center+region",
+      "trial": 8,
+      "ms": 22.32,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "region",
+      "trial": 8,
+      "ms": 12.696,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "region",
+      "trial": 9,
+      "ms": 12.708,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "center+region",
+      "trial": 9,
+      "ms": 23.996,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "center+region",
+      "trial": 10,
+      "ms": 22.343,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "region",
+      "trial": 10,
+      "ms": 13.029,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "region",
+      "trial": 11,
+      "ms": 13.968,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "center+region",
+      "trial": 11,
+      "ms": 31.803,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "center+region",
+      "trial": 12,
+      "ms": 24.073,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "region",
+      "trial": 12,
+      "ms": 11.867,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "region",
+      "trial": 13,
+      "ms": 13.161,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "center+region",
+      "trial": 13,
+      "ms": 22.82,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "center+region",
+      "trial": 14,
+      "ms": 22.1,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "region",
+      "trial": 14,
+      "ms": 12.099,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "region",
+      "trial": 15,
+      "ms": 13.961,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "center+region",
+      "trial": 15,
+      "ms": 23.789,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "center+region",
+      "trial": 16,
+      "ms": 22.195,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "region",
+      "trial": 16,
+      "ms": 12.739,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "region",
+      "trial": 17,
+      "ms": 12.013,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "center+region",
+      "trial": 17,
+      "ms": 23.338,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "center+region",
+      "trial": 18,
+      "ms": 22.177,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "region",
+      "trial": 18,
+      "ms": 12.396,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "region",
+      "trial": 19,
+      "ms": 12.206,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "center+region",
+      "trial": 19,
+      "ms": 24.703,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "center+region",
+      "trial": 20,
+      "ms": 22.825,
+      "wireBytes": 491290
+    },
+    {
+      "profile": "GZIP",
+      "via": "region",
+      "trial": 20,
+      "ms": 20.458,
+      "wireBytes": 491290
+    }
+  ]
+}
