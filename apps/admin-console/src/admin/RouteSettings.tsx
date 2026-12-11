@@ -1,3 +1,4 @@
+import { localizeMessage, useI18n } from '../i18n'
 import { useState } from 'react'
 import type { Routing } from '../api/settings'
 import { settings } from '../api/settings'
@@ -11,6 +12,7 @@ const fields = {
   budgetWindowMs: 'Окно бюджета, мс',
 } as const
 function Form({ initial, saved }: { initial: Routing; saved: () => void }) {
+  const { t, locale } = useI18n()
   const [result, setResult] = useState(''),
     [busy, setBusy] = useState(false)
   return (
@@ -35,17 +37,17 @@ function Form({ initial, saved }: { initial: Routing; saved: () => void }) {
       }}
     >
       <div className="settings-heading">
-        <h2>Маршрутизация SDK</h2>
-        <small>Версия {initial.version}</small>
+        <h2>{t('Маршрутизация SDK')}</h2>
+        <small>{t('Версия {version}', { version: initial.version })}</small>
       </div>
       <div className="field-grid">
         <label>
-          Запасной регион
+          {t('Запасной регион')}
           <input name="fallbackRegion" required defaultValue={initial.fallbackRegion} />
         </label>
         {Object.entries(fields).map(([key, name]) => (
           <label key={key}>
-            {name}
+            {t(name)}
             <input
               type="number"
               min="1"
@@ -58,9 +60,9 @@ function Form({ initial, saved }: { initial: Routing; saved: () => void }) {
         ))}
       </div>
       <button className="primary" disabled={busy}>
-        Сохранить настройки маршрутизации
+        {t('Сохранить настройки маршрутизации')}
       </button>
-      {result && <p role="alert">{result}</p>}
+      {result && <p role="alert">{localizeMessage(result, locale)}</p>}
     </form>
   )
 }

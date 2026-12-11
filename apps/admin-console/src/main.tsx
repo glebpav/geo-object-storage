@@ -7,9 +7,10 @@ import { Policies } from './admin/Policies'
 import { OperationSearch } from './admin/OperationSearch'
 import { Buckets, Objects } from './buckets/Buckets'
 import { ObjectCard } from './buckets/ObjectCard'
-import { allowedSections, Brand, Frame, useRoute } from './layout/Navigation'
+import { allowedSections, Brand, Frame, LanguageControl, useRoute } from './layout/Navigation'
 import { OperationCard } from './operations/Operation'
 import { Result, useResource } from './layout/Resource'
+import { localizeMessage, useI18n } from './i18n'
 import { api } from './api/control'
 import { Icon } from './layout/Icon'
 import './style.css'
@@ -31,6 +32,7 @@ function Workspace({ logout }: { logout: () => void }) {
 }
 
 function WorkspaceRoute({ location, logout }: { location: ReturnType<typeof useRoute>; logout: () => void }) {
+  const { t } = useI18n()
   const { section, params } = location
   const bucket = params.get('bucket') ?? ''
   const name = params.get('name') ?? ''
@@ -85,7 +87,7 @@ function WorkspaceRoute({ location, logout }: { location: ReturnType<typeof useR
               {section === 'accounts' && <Accounts />}
             </section>
           ) : (
-            <p role="alert">Для этого раздела недостаточно прав.</p>
+            <p role="alert">{t('Для этого раздела недостаточно прав.')}</p>
           )
         }
       </Result>
@@ -94,12 +96,13 @@ function WorkspaceRoute({ location, logout }: { location: ReturnType<typeof useR
 }
 
 function Console({ initialAuth, initialError }: { initialAuth: boolean; initialError: string }) {
+  const { locale, t } = useI18n()
   const [authenticated, setAuthenticated] = useState(initialAuth)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(initialError)
   useEffect(() => {
-    if (!authenticated) document.title = 'Консоль хранилища · Geo Storage'
-  }, [authenticated])
+    if (!authenticated) document.title = t('Консоль хранилища') + ' · Geo Storage'
+  }, [authenticated, t])
   if (authenticated)
     return (
       <Workspace
@@ -114,11 +117,14 @@ function Console({ initialAuth, initialError }: { initialAuth: boolean; initialE
     <main className="entry">
       <div className="entry-shell">
         <div className="entry-copy">
-          <Brand />
+          <div className="entry-heading">
+            <Brand />
+            <LanguageControl />
+          </div>
           <div className="entry-content">
-            <h1>Консоль<br />хранилища</h1>
-            <p>Войдите, чтобы открыть доступные бакеты и управлять размещением объектов.</p>
-            {error && <p role="alert" className="entry-error">{error}</p>}
+            <h1>{t('Консоль хранилища')}</h1>
+            <p>{t('Войдите, чтобы открыть доступные бакеты и управлять размещением объектов.')}</p>
+            {error && <p role="alert" className="entry-error">{localizeMessage(error, locale)}</p>}
             <button
               className="primary"
               disabled={busy}
@@ -133,7 +139,7 @@ function Console({ initialAuth, initialError }: { initialAuth: boolean; initialE
                 }
               }}
             >
-              {busy ? 'Переход к входу…' : 'Войти в консоль'}
+              {t(busy ? 'Переход к входу…' : 'Войти в консоль')}
               <Icon name="arrowRight" size={18} />
             </button>
           </div>
@@ -146,12 +152,20 @@ function Console({ initialAuth, initialError }: { initialAuth: boolean; initialE
   )
 }
 
+function SessionCheck() {
+  const { t } = useI18n()
+  useEffect(() => {
+    document.title = t('Консоль хранилища') + ' · Geo Storage'
+  }, [t])
+  return (
+    <main className="session-check">
+      <p aria-live="polite">{t('Проверка сеанса…')}</p>
+    </main>
+  )
+}
+
 const root = createRoot(document.getElementById('root')!)
-root.render(
-  <main className="session-check">
-    <p aria-live="polite">Проверка сеанса…</p>
-  </main>,
-)
+root.render(<SessionCheck />)
 finishLogin()
   .then((ready) => root.render(<Console initialAuth={ready} initialError="" />))
   .catch((error) => root.render(<Console initialAuth={false} initialError={error.message} />))

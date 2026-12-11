@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
+import { localizeMessage, type MessageKey, useI18n } from '../i18n'
 import { Icon } from '../layout/Icon'
 import { EmptyList } from '../layout/WorkspaceList'
 import { request } from '../api/control'
@@ -6,7 +7,7 @@ import { administration } from '../api/administration'
 import { route } from '../layout/Navigation'
 import { Result, useResource } from '../layout/Resource'
 
-const roles: Record<string, string> = {
+const roles: Record<string, MessageKey> = {
   BUCKET_ADMIN: 'Администратор бакета',
   EDITOR: 'Редактор',
   READER: 'Читатель',
@@ -18,6 +19,7 @@ const roles: Record<string, string> = {
 }
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Запрос не выполнен.')
 export function ReadMode({ bucket, change }: { bucket: string; change: (id: string) => void }) {
+  const { t, locale } = useI18n()
   const path = '/v1/buckets/' + encodeURIComponent(bucket) + '/read-mode'
   const load = useCallback((signal: AbortSignal) => request<{ mode: string }>(path, { signal }), [path])
   const current = useResource(load)
@@ -29,12 +31,12 @@ export function ReadMode({ bucket, change }: { bucket: string; change: (id: stri
       {(data) => (
         <section className="access-mode">
           <span className="journal-entry-symbol"><Icon name={data.mode === 'PUBLIC' ? 'globe' : 'shield'} size={21} /></span>
-          <div><strong>Режим чтения · {data.mode === 'PUBLIC' ? 'Публичный' : 'Закрытый'}</strong></div>
+          <div><strong>{t('Режим чтения')} · {data.mode === 'PUBLIC' ? t('Публичный') : t('Закрытый')}</strong></div>
           <button disabled={busy} onClick={async () => {
             const next = data.mode === 'PUBLIC' ? 'PRIVATE' : 'PUBLIC'
             if (!confirm(next === 'PUBLIC'
-              ? 'Разрешить любому пользователю читать объекты по известному ключу?'
-              : 'Закрыть публичные запросы во всех регионах?')) return
+              ? t('Разрешить любому пользователю читать объекты по известному ключу?')
+              : t('Закрыть публичные запросы во всех регионах?'))) return
             setBusy(true)
             setError('')
             try {
@@ -50,15 +52,16 @@ export function ReadMode({ bucket, change }: { bucket: string; change: (id: stri
               setBusy(false)
             }
           }}>
-            {data.mode === 'PUBLIC' ? 'Закрыть публичный доступ' : 'Включить публичное чтение'}
+            {data.mode === 'PUBLIC' ? t('Закрыть публичный доступ') : t('Включить публичное чтение')}
           </button>
-          {error && <p role="alert">{error}</p>}
+          {error && <p role="alert">{localizeMessage(error, locale)}</p>}
         </section>
       )}
     </Result>
   )
 }
 export function BucketAccess({ bucket }: { bucket: string }) {
+  const { t, locale } = useI18n()
   const path = '/v1/buckets/' + encodeURIComponent(bucket) + '/grants'
   const load = useCallback(
     (signal: AbortSignal) => request<{ items: { subjectId: string; role: string }[] }>(path, { signal }),
@@ -73,9 +76,9 @@ export function BucketAccess({ bucket }: { bucket: string }) {
   const [requests] = useState(() => new Map<string, string>())
   return (
     <>
-      <h2>Доступ к бакету</h2>
+      <h2>{t('Доступ к бакету')}</h2>
       <ReadMode bucket={bucket} change={setOperation} />
-      <h2>Назначения ролей</h2>
+      <h2>{t('Назначения ролей')}</h2>
       <form
         className="toolbar grant-form"
         onSubmit={async (e) => {
@@ -95,21 +98,21 @@ export function BucketAccess({ bucket }: { bucket: string }) {
         }}
       >
         <label>
-          Идентификатор субъекта
+          {t('Идентификатор субъекта')}
           <input name="subjectId" autoComplete="off" spellCheck={false} value={subject} required onChange={(e) => setSubject(e.target.value)} />
         </label>
         <label>
-          Роль
+          {t('Роль')}
           <select value={role} onChange={(e) => setRole(e.target.value)}>
             {Object.entries(roles).map(([k, v]) => (
               <option key={k} value={k}>
-                {v}
+                {t(v)}
               </option>
             ))}
           </select>
         </label>
         <button type="submit" disabled={busy}>
-          Назначить
+          {t('Назначить')}
         </button>
       </form>
       <Result resource={grants}>
@@ -119,7 +122,7 @@ export function BucketAccess({ bucket }: { bucket: string }) {
               {data.items.map((grant) => (
                 <div className="row" key={grant.subjectId + grant.role}>
                   <div>
-                    <strong>{roles[grant.role] ?? grant.role}</strong>
+                    <strong>{Object.hasOwn(roles, grant.role) ? t(roles[grant.role]) : grant.role}</strong>
                     <p>
                       <code>{grant.subjectId}</code>
                     </p>
@@ -127,7 +130,7 @@ export function BucketAccess({ bucket }: { bucket: string }) {
                   <button
                     disabled={busy}
                     onClick={async () => {
-                      if (!confirm('Отозвать эту роль и запустить подтверждение в регионах?')) return
+                      if (!confirm(t('Отозвать эту роль и запустить подтверждение в регионах?'))) return
                       setBusy(true)
                       setResult('')
                       setOperation('')
@@ -155,26 +158,27 @@ export function BucketAccess({ bucket }: { bucket: string }) {
                       }
                     }}
                   >
-                    Отозвать
+                    {t('Отозвать')}
                   </button>
                 </div>
               ))}
             </div>
           ) : (
-            <EmptyList kind="user" title="Назначений нет." />
+            <EmptyList kind="user" title={t('Назначений нет.')} />
           )
         }
       </Result>
-      {result && <p role="status">{result}</p>}
+      {result && <p role="status">{localizeMessage(result, locale)}</p>}
       {operation && (
         <p role="status">
-          <a href={route('operations', { id: operation })}>Проверить подтверждения отзыва →</a>
+          <a href={route('operations', { id: operation })}>{t('Проверить подтверждения отзыва →')}</a>
         </p>
       )}
     </>
   )
 }
 export function CreateBucket({ saved }: { saved: () => void }) {
+  const { t, locale } = useI18n()
   const [name, setName] = useState(''),
     [requestId, setRequest] = useState(() => crypto.randomUUID()),
     [result, setResult] = useState(''),
@@ -183,7 +187,7 @@ export function CreateBucket({ saved }: { saved: () => void }) {
   return (
     <>
       <button type="button" className="primary bucket-create" onClick={() => dialog.current?.showModal()}>
-        <Icon name="plus" size={17} />Создать бакет
+        <Icon name="plus" size={17} />{t('Создать бакет')}
       </button>
       <dialog ref={dialog} onCancel={(event) => { if (busy) event.preventDefault() }} className="bucket-dialog" aria-labelledby="create-bucket-title">
         <form onSubmit={async (event) => {
@@ -201,16 +205,16 @@ export function CreateBucket({ saved }: { saved: () => void }) {
             setBusy(false)
           }
         }}>
-          <h2 id="create-bucket-title">Новый бакет</h2>
+          <h2 id="create-bucket-title">{t('Новый бакет')}</h2>
           <label>
-            Название бакета
+            {t('Название бакета')}
             <input name="bucketName" autoComplete="off" spellCheck={false} required maxLength={63} value={name}
               onChange={(event) => { setName(event.target.value); setRequest(crypto.randomUUID()) }} />
           </label>
-          {result && <p role="alert">{result}</p>}
+          {result && <p role="alert">{localizeMessage(result, locale)}</p>}
           <div className="dialog-actions">
-            <button type="button" disabled={busy} onClick={() => dialog.current?.close()}>Отмена</button>
-            <button className="primary" disabled={busy}>{busy ? 'Создание…' : 'Создать'}</button>
+            <button type="button" disabled={busy} onClick={() => dialog.current?.close()}>{t('Отмена')}</button>
+            <button className="primary" disabled={busy}>{busy ? t('Создание…') : t('Создать')}</button>
           </div>
         </form>
       </dialog>

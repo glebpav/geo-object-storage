@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { useI18n } from '../i18n'
 import { request } from '../api/control'
 import { Icon } from '../layout/Icon'
 import { route } from '../layout/Navigation'
@@ -8,6 +9,7 @@ import { EmptyList, StatusBadge } from '../layout/WorkspaceList'
 type Entry = { id: string; status: string; reason?: string }
 
 export function OperationSearch() {
+  const { t, locale } = useI18n()
   const [query, setQuery] = useState('')
   const [filtersOpen, setFiltersOpen] = useState(false)
   const load = useCallback(
@@ -19,25 +21,25 @@ export function OperationSearch() {
   return (
     <>
       <header className="catalog-title">
-        <div><h1>Операции</h1><p>История изменений и фоновых задач хранилища.</p></div>
+        <div><h1>{t('Операции')}</h1><p>{t('История изменений и фоновых задач хранилища.')}</p></div>
         <button className="quiet-action" type="button" onClick={results.retry}
           disabled={results.state.mode === 'loading'}>
-          <Icon name="refresh" size={16} />Обновить
+          <Icon name="refresh" size={16} />{t('Обновить')}
         </button>
       </header>
       <Result resource={results}>
         {({ items }) => (
-          <div className="operation-totals" aria-label="Сводка журнала">
+          <div className="operation-totals" aria-label={t('Сводка журнала')}>
             {([
-              ['activity', 'В журнале', items.length, 'all'],
-              ['clock', 'В работе', items.filter((item) => pending(item.status)).length, 'active'],
-              ['check', 'Завершено', items.filter((item) =>
+              ['activity', t('В журнале'), items.length, 'all'],
+              ['clock', t('В работе'), items.filter((item) => pending(item.status)).length, 'active'],
+              ['check', t('Завершено'), items.filter((item) =>
                 ['SUCCEEDED', 'DONE', 'COMPLETE', 'COMPLETED'].includes(item.status)).length, 'finished'],
             ] as const).map(([icon, title, count, tone]) => (
-              <div className="operation-total" data-tone={tone} key={title}>
+              <div className="operation-total" data-tone={tone} key={tone}>
                 <span className="total-symbol"><Icon name={icon} size={19} /></span>
                 <span className="total-caption">{title}</span>
-                <strong>{count.toLocaleString('ru')}</strong>
+                <strong>{count.toLocaleString(locale)}</strong>
               </div>
             ))}
           </div>
@@ -45,7 +47,7 @@ export function OperationSearch() {
       </Result>
       <section className="catalog-panel" aria-labelledby="journal-title">
         <header className="catalog-panel-head">
-          <div><h2 id="journal-title">Журнал операций</h2><p>До 100 последних записей</p></div>
+          <div><h2 id="journal-title">{t('Журнал операций')}</h2><p>{t('До 100 последних записей')}</p></div>
         </header>
         <form className="journal-search" onSubmit={(event) => {
           event.preventDefault()
@@ -67,28 +69,28 @@ export function OperationSearch() {
           <div className="journal-search-bar">
             <div className="catalog-search">
               <Icon name="search" size={17} />
-              <input aria-label="Идентификатор операции" name="id" type="search" autoComplete="off"
-                spellCheck={false} placeholder="Идентификатор операции" />
+              <input aria-label={t('Идентификатор операции')} name="id" type="search" autoComplete="off"
+                spellCheck={false} placeholder={t('Идентификатор операции')} />
             </div>
             <button type="button" className="quiet-action filter-toggle" aria-expanded={filtersOpen}
               aria-controls="journal-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
-              <Icon name="sliders" size={16} />Фильтры{filterCount > 0 && <span> · {filterCount}</span>}
+              <Icon name="sliders" size={16} />{t('Фильтры')}{filterCount > 0 && <span> · {filterCount.toLocaleString(locale)}</span>}
             </button>
-            <button type="submit">Найти</button>
+            <button type="submit">{t('Найти')}</button>
           </div>
           <div id="journal-filters" hidden={!filtersOpen}>
             <div className="field-grid">
-              {[['bucketId', 'Идентификатор бакета'], ['key', 'Ключ объекта'], ['regionId', 'Регион']].map(([name, title]) => (
+              {[['bucketId', t('Идентификатор бакета')], ['key', t('Ключ объекта')], ['regionId', t('Регион')]].map(([name, title]) => (
                 <label key={name}>{title}<input name={name} autoComplete="off" spellCheck={false} /></label>
               ))}
             </div>
           </div>
-          {filterCount > 0 && <button className="link-button" type="reset" onClick={() => setQuery('')}>Сбросить фильтры</button>}
+          {filterCount > 0 && <button className="link-button" type="reset" onClick={() => setQuery('')}>{t('Сбросить фильтры')}</button>}
         </form>
         {results.state.mode === 'ready' && (results.state.value.items.length ? (
           <div className="catalog-table-shell">
             <table className="journal-table">
-              <thead><tr><th scope="col">Операция</th><th scope="col">Состояние</th></tr></thead>
+              <thead><tr><th scope="col">{t('Операция')}</th><th scope="col">{t('Состояние')}</th></tr></thead>
               <tbody>
                 {results.state.value.items.map((entry) => (
                   <tr key={entry.id}>
@@ -98,7 +100,7 @@ export function OperationSearch() {
                           ['GRANT', 'REVOKE', 'MODE'].includes(entry.reason ?? '') ? 'shield'
                           : ['FIRST_PUBLICATION', 'CREATE', 'REPLACE', 'DELETE'].includes(entry.reason ?? '') ? 'file' : 'layers'
                         } size={18} /></span>
-                        <span><strong>{entry.reason ? label(entry.reason) : 'Операция'}</strong><code>{entry.id}</code></span>
+                        <span><strong>{entry.reason ? label(entry.reason, locale) : t('Операция')}</strong><code>{entry.id}</code></span>
                       </a>
                     </td>
                     <td><StatusBadge value={entry.status} /></td>
@@ -108,8 +110,8 @@ export function OperationSearch() {
             </table>
           </div>
         ) : (
-          <EmptyList kind={filterCount ? 'search' : 'activity'} title="Операций не найдено."
-            hint={filterCount ? 'Измените условия поиска или сбросьте фильтры.' : 'Здесь появятся операции с объектами, размещением и доступом.'} />
+          <EmptyList kind={filterCount ? 'search' : 'activity'} title={t('Операций не найдено.')}
+            hint={filterCount ? t('Измените условия поиска или сбросьте фильтры.') : t('Здесь появятся операции с объектами, размещением и доступом.')} />
         ))}
       </section>
     </>

@@ -1,3 +1,4 @@
+import { localizeMessage, useI18n } from '../i18n'
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../layout/Icon'
 import './settings.css'
@@ -8,6 +9,7 @@ import { Result, useResource } from '../layout/Resource'
 
 const message = (error: unknown) => (error instanceof Error ? error.message : 'Не удалось выполнить запрос.')
 export function Secret({ issued, close }: { issued: Issued; close: () => void }) {
+  const { t } = useI18n()
   const [copied, setCopied] = useState(false)
   const panel = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -18,9 +20,14 @@ export function Secret({ issued, close }: { issued: Issued; close: () => void })
     }
   }, [])
   return (
-    <section ref={panel} tabIndex={-1} className="secret settings-secret" aria-label="Выданные реквизиты">
+    <section
+      ref={panel}
+      tabIndex={-1}
+      className="secret settings-secret"
+      aria-label={t('Выданные реквизиты')}
+    >
       <h2>
-        <Icon name="key" /> {issued.secret ? 'Новые реквизиты' : 'Запрос уже был выполнен'}
+        <Icon name="key" /> {t(issued.secret ? 'Новые реквизиты' : 'Запрос уже был выполнен')}
       </h2>
       <dl className="facts">
         <dt>Client ID</dt>
@@ -29,7 +36,7 @@ export function Secret({ issued, close }: { issued: Issued; close: () => void })
         </dd>
         {issued.subjectId && (
           <>
-            <dt>Субъект</dt>
+            <dt>{t('Субъект')}</dt>
             <dd>
               <code>{issued.subjectId}</code>
             </dd>
@@ -37,14 +44,14 @@ export function Secret({ issued, close }: { issued: Issued; close: () => void })
         )}
         {issued.secret && (
           <>
-            <dt>Однократный секрет</dt>
+            <dt>{t('Однократный секрет')}</dt>
             <dd>
               <code>{issued.secret}</code>
             </dd>
           </>
         )}
       </dl>
-      {issued.secret && <p>Сохраните секрет в хранилище реквизитов перед закрытием.</p>}
+      {issued.secret && <p>{t('Сохраните секрет в хранилище реквизитов перед закрытием.')}</p>}
       <div className="actions">
         {issued.secret && (
           <button
@@ -57,16 +64,17 @@ export function Secret({ issued, close }: { issued: Issued; close: () => void })
               }
             }}
           >
-            <Icon name={copied ? 'check' : 'copy'} /> {copied ? 'Скопировано' : 'Скопировать секрет'}
+            <Icon name={copied ? 'check' : 'copy'} /> {t(copied ? 'Скопировано' : 'Скопировать секрет')}
           </button>
         )}
-        <button onClick={close}>Закрыть</button>
+        <button onClick={close}>{t('Закрыть')}</button>
       </div>
     </section>
   )
 }
 
 export function IssueCredential({ path, saved }: { path: string; saved: (issued: Issued) => void }) {
+  const { t, locale } = useI18n()
   const [requestId, setRequestId] = useState(() => crypto.randomUUID())
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('')
@@ -91,14 +99,15 @@ export function IssueCredential({ path, saved }: { path: string; saved: (issued:
           }
         }}
       >
-        Выпустить дополнительный секрет
+        {t('Выпустить дополнительный секрет')}
       </button>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{localizeMessage(error, locale)}</p>}
     </>
   )
 }
 
 function GrantToBucket({ subject }: { subject: string }) {
+  const { t, locale } = useI18n()
   const buckets = useResource(api.buckets)
   const [bucket, setBucket] = useState('')
   const [role, setRole] = useState('READER')
@@ -124,9 +133,9 @@ function GrantToBucket({ subject }: { subject: string }) {
           }}
         >
           <label>
-            Бакет
+            {t('Бакет')}
             <select required value={bucket} onChange={(e) => setBucket(e.target.value)}>
-              <option value="">Выберите бакет</option>
+              <option value="">{t('Выберите бакет')}</option>
               {data.items.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
@@ -135,23 +144,24 @@ function GrantToBucket({ subject }: { subject: string }) {
             </select>
           </label>
           <label>
-            Роль
+            {t('Роль')}
             <select value={role} onChange={(e) => setRole(e.target.value)}>
-              <option value="READER">Читатель</option>
-              <option value="EDITOR">Редактор</option>
-              <option value="BUCKET_ADMIN">Администратор бакета</option>
+              <option value="READER">{t('Читатель')}</option>
+              <option value="EDITOR">{t('Редактор')}</option>
+              <option value="BUCKET_ADMIN">{t('Администратор бакета')}</option>
             </select>
           </label>
           <button type="submit" disabled={busy}>
-            Назначить роль
+            {t('Назначить роль')}
           </button>
-          {result && <p role="status">{result}</p>}
+          {result && <p role="status">{localizeMessage(result, locale)}</p>}
         </form>
       )}
     </Result>
   )
 }
 export function Accounts() {
+  const { t, locale } = useI18n()
   const accounts = useResource(administration.accounts)
   const [name, setName] = useState('')
   const [requestId, setRequestId] = useState(() => crypto.randomUUID())
@@ -174,7 +184,7 @@ export function Accounts() {
   }
   return (
     <>
-      <h1>Сервисные аккаунты</h1>
+      <h1>{t('Сервисные аккаунты')}</h1>
       <form
         className="settings-card settings-form"
         onSubmit={(e) => {
@@ -188,8 +198,8 @@ export function Accounts() {
           })
         }}
       >
-        <h2>Новое приложение</h2>
-        <label htmlFor="account-name">Имя приложения</label>
+        <h2>{t('Новое приложение')}</h2>
+        <label htmlFor="account-name">{t('Имя приложения')}</label>
         <div className="settings-inline">
           <input
             id="account-name"
@@ -204,11 +214,11 @@ export function Accounts() {
             }}
           />
           <button className="primary" type="submit" disabled={busy}>
-            <Icon name="plus" /> Создать аккаунт
+            <Icon name="plus" /> {t('Создать аккаунт')}
           </button>
         </div>
       </form>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{localizeMessage(error, locale)}</p>}
       {issued && (
         <Secret
           key={issued.credentialId ?? issued.clientId}
@@ -217,7 +227,7 @@ export function Accounts() {
         />
       )}
       <div className="settings-heading">
-        <h2>Зарегистрированные приложения</h2>
+        <h2>{t('Зарегистрированные приложения')}</h2>
       </div>
       <Result resource={accounts}>
         {(data) =>
@@ -239,45 +249,47 @@ export function Accounts() {
                       <small>{a.clientId}</small>
                     </span>
                     <span className="settings-value">
-                      Активные секреты · {a.credentials.filter((credential) => !credential.disabled).length}
+                      {t('Активные секреты · {count}', {
+                        count: a.credentials.filter((credential) => !credential.disabled).length,
+                      })}
                     </span>
                     <Icon name="chevronRight" />
                   </button>
                   {selected === a.subjectId && (
                     <div className="settings-item-body">
                       <p>
-                        Субъект <code>{a.subjectId}</code>
+                        {t('Субъект')} <code>{a.subjectId}</code>
                       </p>
-                      <h3>Реквизиты</h3>
+                      <h3>{t('Реквизиты')}</h3>
                       {a.credentials.map((c) => (
                         <div className="settings-credential" key={c.credentialId}>
                           <code>{c.credentialId}</code>
                           {c.disabled ? (
-                            'Отключён'
+                            t('Отключён')
                           ) : (
                             <>
                               <button
                                 disabled={busy}
                                 onClick={() => {
                                   if (
-                                    confirm('Заменить реквизиты? Старый секрет прекратит выдачу токенов.')
+                                    confirm(t('Заменить реквизиты? Старый секрет прекратит выдачу токенов.'))
                                   ) {
                                     void run(() => administration.replace(a.clientId, c.credentialId))
                                   }
                                 }}
                               >
-                                Заменить
+                                {t('Заменить')}
                               </button>
                               <button
                                 className="settings-destructive"
                                 disabled={busy}
                                 onClick={() => {
-                                  if (confirm('Отключить этот секрет для новых запросов токена?')) {
+                                  if (confirm(t('Отключить этот секрет для новых запросов токена?'))) {
                                     void run(() => administration.disable(a.clientId, c.credentialId))
                                   }
                                 }}
                               >
-                                Отключить
+                                {t('Отключить')}
                               </button>
                             </>
                           )}
@@ -290,7 +302,7 @@ export function Accounts() {
                           accounts.retry()
                         }}
                       />
-                      <h3>Доступ к бакету</h3>
+                      <h3>{t('Доступ к бакету')}</h3>
                       <GrantToBucket subject={a.subjectId} />
                     </div>
                   )}
@@ -299,7 +311,7 @@ export function Accounts() {
             </div>
           ) : (
             <p className="settings-empty">
-              <Icon name="user" /> Сервисные аккаунты ещё не созданы.
+              <Icon name="user" /> {t('Сервисные аккаунты ещё не созданы.')}
             </p>
           )
         }

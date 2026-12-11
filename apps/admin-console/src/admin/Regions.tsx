@@ -1,3 +1,4 @@
+import { localizeMessage, useI18n } from '../i18n'
 import { useCallback, useState } from 'react'
 import { administration } from '../api/administration'
 import type { Issued, Region } from '../api/administration'
@@ -7,12 +8,13 @@ import { RouteSettings } from './RouteSettings'
 import { Icon } from '../layout/Icon'
 import './settings.css'
 
-const states: Record<string, string> = {
+const states = {
   JOINING: 'Синхронизация',
   SERVING: 'Обслуживает запросы',
   RECOVERING: 'Восстановление',
-}
+} as const
 export function Regions() {
+  const { t, locale } = useI18n()
   const regions = useResource(administration.regions)
   const [region, setRegion] = useState('')
   const [instanceRegion, setInstanceRegion] = useState('')
@@ -33,9 +35,9 @@ export function Regions() {
   if (tab === 'routing')
     return (
       <>
-        <h1>Регионы</h1>
+        <h1>{t('Регионы')}</h1>
         <button className="settings-back" onClick={() => setTab('regions')}>
-          <Icon name="arrowLeft" /> Вернуться к регионам
+          <Icon name="arrowLeft" /> {t('Вернуться к регионам')}
         </button>
         <RouteSettings />
       </>
@@ -43,15 +45,15 @@ export function Regions() {
   return (
     <>
       <div className="settings-page-heading">
-        <h1>Регионы</h1>
+        <h1>{t('Регионы')}</h1>
         <button onClick={() => setTab('routing')}>
-          <Icon name="sliders" /> Настройки маршрутизации SDK
+          <Icon name="sliders" /> {t('Настройки маршрутизации SDK')}
         </button>
       </div>
       <div className="settings-heading">
-        <h2>Региональные сервисы</h2>
+        <h2>{t('Региональные сервисы')}</h2>
         <button onClick={regions.retry}>
-          <Icon name="refresh" /> Обновить состояние
+          <Icon name="refresh" /> {t('Обновить состояние')}
         </button>
       </div>
       <Result resource={regions}>
@@ -64,7 +66,7 @@ export function Regions() {
             </div>
           ) : (
             <p className="settings-empty">
-              <Icon name="globe" /> Нет зарегистрированных регионов.
+              <Icon name="globe" /> {t('Нет зарегистрированных регионов.')}
             </p>
           )
         }
@@ -110,10 +112,10 @@ export function Regions() {
           }
         }}
       >
-        <h2>Подключить регион</h2>
+        <h2>{t('Подключить регион')}</h2>
         <div className="field-grid">
           <label>
-            Регион
+            {t('Регион')}
             <input
               name="region"
               required
@@ -124,7 +126,7 @@ export function Regions() {
           </label>
 
           <label>
-            Публичный HTTPS-адрес
+            {t('Публичный HTTPS-адрес')}
             <input
               name="endpoint"
               type="url"
@@ -137,18 +139,18 @@ export function Regions() {
           </label>
         </div>
         <fieldset>
-          <legend>Исходные параметры нового региона для модели</legend>
+          <legend>{t('Исходные параметры нового региона для модели')}</legend>
           <div className="field-grid">
             <label>
-              Свободно, байт
+              {t('Свободно, байт')}
               <input required name="free" type="number" min="1" defaultValue={100000000000} />
             </label>
             <label>
-              Цена хранения за ГБ
+              {t('Цена хранения за ГБ')}
               <input required name="storage" type="number" min="0" step="any" defaultValue={0.02} />
             </label>
             <label>
-              Доступность (0–1)
+              {t('Доступность (0–1)')}
               <input
                 required
                 name="availability"
@@ -160,23 +162,23 @@ export function Regions() {
               />
             </label>
             <label>
-              Цена CPU
+              {t('Цена CPU')}
               <input required name="cpu" type="number" min="0" step="any" defaultValue={1} />
             </label>
           </div>
         </fieldset>
         {availablePeers.length > 0 && (
           <fieldset>
-            <legend>Сеть для расчёта размещения</legend>
+            <legend>{t('Сеть для расчёта размещения')}</legend>
             <label>
-              Соседний регион
+              {t('Соседний регион')}
               <select
                 name="peer"
                 value={chosenPeer}
                 required={!registered?.connectedPeers.length}
                 onChange={(e) => setPeer(e.target.value)}
               >
-                <option value="">Выберите регион</option>
+                <option value="">{t('Выберите регион')}</option>
                 {availablePeers.map((item) => (
                   <option key={item.regionId} value={item.regionId}>
                     {item.regionId}
@@ -193,7 +195,7 @@ export function Regions() {
           </fieldset>
         )}
         <button className="primary" type="submit" disabled={busy || regions.state.mode !== 'ready'}>
-          {registered ? 'Сохранить связи региона' : 'Зарегистрировать регион'}
+          {t(registered ? 'Сохранить связи региона' : 'Зарегистрировать регион')}
         </button>
       </form>
       <Result resource={regions}>
@@ -216,10 +218,10 @@ export function Regions() {
               }
             }}
           >
-            <h2>Зарегистрировать экземпляр</h2>
+            <h2>{t('Зарегистрировать экземпляр')}</h2>
             <div className="field-grid">
               <label>
-                Регион экземпляра
+                {t('Регион экземпляра')}
                 <select
                   value={instanceRegion}
                   required
@@ -228,7 +230,7 @@ export function Regions() {
                     setRequest(crypto.randomUUID())
                   }}
                 >
-                  <option value="">Выберите регион</option>
+                  <option value="">{t('Выберите регион')}</option>
                   {data.items.map((r) => (
                     <option key={r.regionId} value={r.regionId}>
                       {r.regionId}
@@ -237,7 +239,7 @@ export function Regions() {
                 </select>
               </label>
               <label>
-                Имя экземпляра
+                {t('Имя экземпляра')}
                 <input
                   value={instance}
                   required
@@ -249,11 +251,11 @@ export function Regions() {
                 />
               </label>
             </div>
-            <button disabled={busy}>Выдать реквизиты экземпляра</button>
+            <button disabled={busy}>{t('Выдать реквизиты экземпляра')}</button>
           </form>
         )}
       </Result>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{localizeMessage(error, locale)}</p>}
       {issued && (
         <Secret
           issued={issued}
@@ -266,6 +268,7 @@ export function Regions() {
 }
 
 function RegionCard({ region, issued }: { region: Region; issued: (data: Issued) => void }) {
+  const { t } = useI18n()
   const [expanded, setExpanded] = useState('')
   return (
     <article className="settings-region">
@@ -273,31 +276,33 @@ function RegionCard({ region, issued }: { region: Region; issued: (data: Issued)
         <span className="settings-symbol">
           <Icon name="globe" />
         </span>
-        <h3>Регион {region.regionId}</h3>
+        <h3>{t('Регион {region}', { region: region.regionId })}</h3>
       </header>
       <span className="settings-state" data-state={region.state}>
-        {states[region.state] ?? region.state}
+        {Object.hasOwn(states, region.state)
+          ? t(states[region.state as keyof typeof states])
+          : region.state}
       </span>
       <p className="settings-endpoint">{region.endpoint}</p>
       <dl>
         <div>
-          <dt>Сетевые связи</dt>
-          <dd>{region.connectedPeers.join(', ') || 'Не заданы'}</dd>
+          <dt>{t('Сетевые связи')}</dt>
+          <dd>{region.connectedPeers.join(', ') || t('Не заданы')}</dd>
         </div>
         <div>
-          <dt>Ревизия региона</dt>
+          <dt>{t('Ревизия региона')}</dt>
           <dd>{region.membershipRevision}</dd>
         </div>
       </dl>
       <div className="settings-instances">
         <h4>
-          Экземпляры <span>{region.instances.length}</span>
+          {t('Экземпляры')} <span>{region.instances.length}</span>
         </h4>
         {region.instances.map((instance) => (
           <div key={instance.clientId}>
             <button
               className="settings-instance-toggle"
-              aria-label={'Экземпляр ' + instance.clientId}
+              aria-label={t('Экземпляр {instance}', { instance: instance.clientId })}
               aria-expanded={expanded === instance.clientId}
               onClick={() => setExpanded(expanded === instance.clientId ? '' : instance.clientId)}
             >
@@ -316,14 +321,15 @@ function RegionCard({ region, issued }: { region: Region; issued: (data: Issued)
 }
 
 function LinkInputs({ direction, from, to }: { direction: string; from: string; to: string }) {
+  const { t } = useI18n()
   return (
     <>
       <label>
-        Задержка {from} → {to}, мс
+        {t('Задержка {from} → {to}, мс', { from, to })}
         <input name={direction + 'Latency'} type="number" required min="0" step="any" />
       </label>
       <label>
-        Цена передачи {from} → {to} за ГБ
+        {t('Цена передачи {from} → {to} за ГБ', { from, to })}
         <input name={direction + 'Price'} type="number" required min="0" step="any" />
       </label>
     </>
@@ -339,6 +345,7 @@ function InstanceCredentials({
   clientId: string
   issued: (data: Issued) => void
 }) {
+  const { t, locale } = useI18n()
   const load = useCallback(
     (signal: AbortSignal) => administration.credentials(region, clientId, signal),
     [region, clientId],
@@ -347,7 +354,7 @@ function InstanceCredentials({
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
   async function change(id: string, replace: boolean) {
-    if (!confirm(replace ? 'Заменить секрет экземпляра?' : 'Отключить секрет экземпляра?')) return
+    if (!confirm(t(replace ? 'Заменить секрет экземпляра?' : 'Отключить секрет экземпляра?'))) return
     setBusy(true)
     setError('')
     try {
@@ -381,18 +388,18 @@ function InstanceCredentials({
             <div className="settings-credential" key={c.credentialId}>
               <code>{c.credentialId}</code>
               {c.disabled ? (
-                'Отключён'
+                t('Отключён')
               ) : (
                 <>
                   <button disabled={busy} onClick={() => change(c.credentialId, true)}>
-                    Заменить секрет
+                    {t('Заменить секрет')}
                   </button>
                   <button
                     className="settings-destructive"
                     disabled={busy}
                     onClick={() => change(c.credentialId, false)}
                   >
-                    Отключить секрет
+                    {t('Отключить секрет')}
                   </button>
                 </>
               )}
@@ -400,7 +407,7 @@ function InstanceCredentials({
           ))
         }
       </Result>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{localizeMessage(error, locale)}</p>}
     </>
   )
 }

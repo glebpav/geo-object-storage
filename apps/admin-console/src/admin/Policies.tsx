@@ -1,3 +1,4 @@
+import { localizeMessage, useI18n } from '../i18n'
 import { Icon } from '../layout/Icon'
 import './settings.css'
 import type { EvaluationRequest } from '../api/settings'
@@ -8,7 +9,7 @@ import type { ClassSpec, Model, Scheduler } from '../api/settings'
 import { label, Result, status, useResource } from '../layout/Resource'
 
 const explain = (e: unknown) => (e instanceof Error ? e.message : 'Запрос не выполнен.')
-const names: Record<string, string> = {
+const names = {
   windowSeconds: 'Окно наблюдения, с',
   smoothingFactor: 'Коэффициент сглаживания',
   absoluteRatePerHour: 'Изменение чтений в час',
@@ -49,7 +50,7 @@ const names: Record<string, string> = {
   minHistoryObjectHours: 'Минимум объект-часов истории',
   latencySlaMs: 'Целевая задержка, мс',
   availabilityRequirement: 'Требуемая доступность',
-}
+} as const
 function Fields({
   values,
   change,
@@ -57,17 +58,20 @@ function Fields({
   values: Record<string, unknown>
   change: (key: string, value: number | boolean) => void
 }) {
+  const { t } = useI18n()
+  const fieldName = (key: string) =>
+    Object.hasOwn(names, key) ? t(names[key as keyof typeof names]) : key
   return (
     <div className="field-grid">
       {Object.entries(values).map(([k, v]) =>
         typeof v === 'boolean' ? (
           <label className="settings-switch check" key={k}>
             <input type="checkbox" checked={v} onChange={(e) => change(k, e.target.checked)} />
-            {names[k] ?? k}
+            {fieldName(k)}
           </label>
         ) : typeof v === 'number' ? (
           <label key={k}>
-            {names[k] ?? k}
+            {fieldName(k)}
             <input
               type="number"
               step="any"
@@ -92,6 +96,7 @@ function SchedulerForm({
   initial: Scheduler
   saved: () => void
 }) {
+  const { t, locale } = useI18n()
   const [value, setValue] = useState(initial),
     [result, setResult] = useState(''),
     [busy, setBusy] = useState(false)
@@ -113,12 +118,12 @@ function SchedulerForm({
       }}
     >
       <div className="settings-heading">
-        <h2>Повторный расчёт</h2>
-        <small>Версия {version}</small>
+        <h2>{t('Повторный расчёт')}</h2>
+        <small>{t('Версия {version}', { version })}</small>
       </div>
-      <p>Публикация, потеря копии и нарушение ограничений требуют проверки при любых настройках.</p>
+      <p>{t('Публикация, потеря копии и нарушение ограничений требуют проверки при любых настройках.')}</p>
       <fieldset>
-        <legend>Дополнительные события</legend>
+        <legend>{t('Дополнительные события')}</legend>
         {['INTENSITY', 'GEOGRAPHY', 'IDLE', 'PERIODIC', 'ENVIRONMENT'].map((cause) => (
           <label key={cause} className="settings-switch check">
             <input
@@ -133,22 +138,23 @@ function SchedulerForm({
                 })
               }
             />
-            {label(cause)}
+            {label(cause, locale)}
           </label>
         ))}
       </fieldset>
       <fieldset>
-        <legend>Параметры расчёта</legend>
+        <legend>{t('Параметры расчёта')}</legend>
         <Fields values={value} change={(k, v) => setValue({ ...value, [k]: Number(v) })} />
       </fieldset>
       <button className="primary" disabled={busy} type="submit">
-        Сохранить настройки расчёта
+        {t('Сохранить настройки расчёта')}
       </button>
-      {result && <p role="alert">{result}</p>}
+      {result && <p role="alert">{localizeMessage(result, locale)}</p>}
     </form>
   )
 }
 function ModelForm({ version, initial, saved }: { version: number; initial: Model; saved: () => void }) {
+  const { t, locale } = useI18n()
   const [value, setValue] = useState(initial),
     [result, setResult] = useState(''),
     [busy, setBusy] = useState(false)
@@ -170,25 +176,26 @@ function ModelForm({ version, initial, saved }: { version: number; initial: Mode
       }}
     >
       <div className="settings-heading">
-        <h2>Математическая модель</h2>
-        <small>Версия {version}</small>
+        <h2>{t('Математическая модель')}</h2>
+        <small>{t('Версия {version}', { version })}</small>
       </div>
       <Fields values={value} change={(k, v) => setValue({ ...value, [k]: Number(v) })} />
       <details className="settings-disclosure">
-        <summary>Веса, пороги и коэффициенты модели</summary>
+        <summary>{t('Веса, пороги и коэффициенты модели')}</summary>
         <Fields
           values={value.parameters}
           change={(k, v) => setValue({ ...value, parameters: { ...value.parameters, [k]: v } })}
         />
       </details>
       <button className="primary" disabled={busy} type="submit">
-        Сохранить параметры модели
+        {t('Сохранить параметры модели')}
       </button>
-      {result && <p role="alert">{result}</p>}
+      {result && <p role="alert">{localizeMessage(result, locale)}</p>}
     </form>
   )
 }
 function ClassForm({ initial, saved }: { initial?: ClassSpec; saved: () => void }) {
+  const { t, locale } = useI18n()
   const [result, setResult] = useState(''),
     [busy, setBusy] = useState(false)
   return (
@@ -200,7 +207,12 @@ function ClassForm({ initial, saved }: { initial?: ClassSpec; saved: () => void 
         setResult('')
         const data = new FormData(e.currentTarget)
         try {
-          const demand: unknown = JSON.parse(String(data.get('demand')) || '{}')
+          let demand: unknown
+          try {
+            demand = JSON.parse(String(data.get('demand')) || '{}')
+          } catch {
+            throw new Error('Укажите начальный спрос в формате JSON.')
+          }
           if (
             !demand ||
             Array.isArray(demand) ||
@@ -229,34 +241,34 @@ function ClassForm({ initial, saved }: { initial?: ClassSpec; saved: () => void 
       }}
     >
       <div className="settings-heading">
-        <h2>{initial ? 'Редактирование класса' : 'Новый класс хранения'}</h2>
-        {initial && <small>Версия {initial.version}</small>}
+        <h2>{t(initial ? 'Редактирование класса' : 'Новый класс хранения')}</h2>
+        {initial && <small>{t('Версия {version}', { version: initial.version })}</small>}
       </div>
       <div className="field-grid">
         <label>
-          Название
+          {t('Название')}
           <input name="name" defaultValue={initial?.name} required maxLength={100} />
         </label>
         <label>
-          Минимум копий
+          {t('Минимум копий')}
           <input name="min" type="number" min="1" defaultValue={initial?.minReplicas ?? 1} required />
         </label>
         <label>
-          Максимум копий
+          {t('Максимум копий')}
           <input name="max" type="number" min="1" defaultValue={initial?.maxReplicas ?? 1} required />
         </label>
         <label>
-          Разрешённые регионы через запятую
+          {t('Разрешённые регионы через запятую')}
           <input
             name="regions"
             aria-describedby="region-guidance"
             defaultValue={initial?.allowedRegions.join(', ')}
             placeholder="A, B, C"
           />
-          <small id="region-guidance">Оставьте поле пустым, чтобы разрешить все регионы.</small>
+          <small id="region-guidance">{t('Оставьте поле пустым, чтобы разрешить все регионы.')}</small>
         </label>
         <label>
-          Начальный спрос, чтений в час по регионам
+          {t('Начальный спрос, чтений в час по регионам')}
           <input
             name="demand"
             defaultValue={JSON.stringify(initial?.demandProfile ?? {})}
@@ -266,7 +278,7 @@ function ClassForm({ initial, saved }: { initial?: ClassSpec; saved: () => void 
       </div>
       <div className="actions">
         <button className="primary" disabled={busy} type="submit">
-          {initial ? 'Сохранить класс' : 'Создать класс'}
+          {t(initial ? 'Сохранить класс' : 'Создать класс')}
         </button>
         {initial && (
           <button
@@ -274,7 +286,7 @@ function ClassForm({ initial, saved }: { initial?: ClassSpec; saved: () => void 
             type="button"
             className="settings-destructive"
             onClick={async () => {
-              if (!confirm('Архивировать этот неиспользуемый класс?')) return
+              if (!confirm(t('Архивировать этот неиспользуемый класс?'))) return
               setBusy(true)
               try {
                 await settings.archiveClass(initial.id, initial.version)
@@ -286,11 +298,11 @@ function ClassForm({ initial, saved }: { initial?: ClassSpec; saved: () => void 
               }
             }}
           >
-            Архивировать
+            {t('Архивировать')}
           </button>
         )}
       </div>
-      {result && <p role="alert">{result}</p>}
+      {result && <p role="alert">{localizeMessage(result, locale)}</p>}
     </form>
   )
 }
@@ -298,35 +310,38 @@ const awaitingJobs = (page: EvaluationRequest) =>
   page.status === 'PENDING' || page.items.some((item) => !item.jobId && item.status === 'PENDING')
 
 function EvaluationResults({ id }: { id: string }) {
+  const { t, locale } = useI18n()
   const [after, setAfter] = useState('')
   const load = useCallback((signal: AbortSignal) => settings.scan(id, after, signal), [id, after])
   const results = useResource(load, awaitingJobs)
   return (
-    <section aria-label="Результаты пересчёта">
+    <section aria-label={t('Результаты пересчёта')}>
       <Result resource={results}>
         {(page) => (
           <>
             <p role="status">
-              {status(page.status)} · {id}
+              {status(page.status, locale)} · {id}
             </p>
-            {page.items.length === 0 && page.status === 'SCANNED' && <p>В выборке нет текущих редакций.</p>}
+            {page.items.length === 0 && page.status === 'SCANNED' && (
+              <p>{t('В выборке нет текущих редакций.')}</p>
+            )}
             {page.items.map((item) => (
               <div key={item.revisionId} className="row">
                 <span>
-                  Редакция <code>{item.revisionId}</code> · {status(item.status)}
+                  {t('Редакция')} <code>{item.revisionId}</code> · {status(item.status, locale)}
                 </span>
-                {item.jobId && <a href={route('operations', { id: item.jobId })}>Открыть расчёт</a>}
+                {item.jobId && <a href={route('operations', { id: item.jobId })}>{t('Открыть расчёт')}</a>}
               </div>
             ))}
             <div className="actions">
               {after && (
                 <button type="button" onClick={() => setAfter('')}>
-                  К началу
+                  {t('К началу')}
                 </button>
               )}
               {page.nextAfter && (
                 <button type="button" onClick={() => setAfter(page.nextAfter!)}>
-                  Следующая страница
+                  {t('Следующая страница')}
                 </button>
               )}
             </div>
@@ -338,6 +353,7 @@ function EvaluationResults({ id }: { id: string }) {
 }
 
 export function Evaluate({ revisionId }: { revisionId?: string }) {
+  const { t, locale } = useI18n()
   const [scope, setScope] = useState<'revisionId' | 'classId'>('revisionId'),
     [id, setId] = useState(revisionId ?? ''),
     [result, setResult] = useState(''),
@@ -365,10 +381,10 @@ export function Evaluate({ revisionId }: { revisionId?: string }) {
         }
       }}
     >
-      <h2>Ручной пересчёт</h2>
+      <h2>{t('Ручной пересчёт')}</h2>
       {!revisionId && (
         <label>
-          Область
+          {t('Область')}
           <select
             value={scope}
             onChange={(e) => {
@@ -376,13 +392,13 @@ export function Evaluate({ revisionId }: { revisionId?: string }) {
               setRequest(crypto.randomUUID())
             }}
           >
-            <option value="revisionId">Редакция</option>
-            <option value="classId">Класс</option>
+            <option value="revisionId">{t('Редакция')}</option>
+            <option value="classId">{t('Класс')}</option>
           </select>
         </label>
       )}
       <label>
-        Идентификатор
+        {t('Идентификатор')}
         <input
           required
           value={id}
@@ -394,28 +410,29 @@ export function Evaluate({ revisionId }: { revisionId?: string }) {
         />
       </label>
       <button className="primary" type="submit" disabled={busy}>
-        Запустить расчёт
+        {t('Запустить расчёт')}
       </button>
-      {result && <p role="status">{result}</p>}
+      {result && <p role="status">{localizeMessage(result, locale)}</p>}
       {accepted && <EvaluationResults key={accepted} id={accepted} />}
     </form>
   )
 }
 export function Policies() {
+  const { t } = useI18n()
   const [tab, setTab] = useState('classes'),
     [selected, setSelected] = useState<string | null>(null)
   return (
     <>
-      <h1>Политики хранения</h1>
-      <div className="tabs" role="group" aria-label="Разделы политик">
-        {[
+      <h1>{t('Политики хранения')}</h1>
+      <div className="tabs" role="group" aria-label={t('Разделы политик')}>
+        {([
           ['classes', 'Классы объектов'],
           ['scheduler', 'Настройки расчёта'],
           ['model', 'Модель'],
           ['manual', 'Ручной пересчёт'],
-        ].map(([id, title]) => (
+        ] as const).map(([id, title]) => (
           <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
-            {title}
+            {t(title)}
           </button>
         ))}
       </div>
@@ -432,20 +449,21 @@ function ClassList({
   selected: string | null
   select: (value: string | null) => void
 }) {
+  const { t } = useI18n()
   const resource = useResource(settings.classes)
   return (
     <Result resource={resource}>
       {({ items }) => (
         <section className="settings-stack">
           <div className="settings-heading">
-            <h2>Классы хранения</h2>
+            <h2>{t('Классы хранения')}</h2>
             <button
               className="primary"
               type="button"
               aria-expanded={selected === ''}
               onClick={() => select(selected === '' ? null : '')}
             >
-              <Icon name="plus" /> Новый класс
+              <Icon name="plus" /> {t('Новый класс')}
             </button>
           </div>
           {selected === '' && (
@@ -473,15 +491,16 @@ function ClassList({
                       <strong>{item.name}</strong>
                       <small>
                         {item.allowedRegions.length
-                          ? 'Регионы ' + item.allowedRegions.join(', ')
-                          : 'Все регионы'}
+                          ? t('Регионы {regions}', { regions: item.allowedRegions.join(', ') })
+                          : t('Все регионы')}
                       </small>
                     </span>
                     <span className="settings-value">
-                      Копии ·{' '}
-                      {item.minReplicas === item.maxReplicas
-                        ? item.minReplicas
-                        : item.minReplicas + '–' + item.maxReplicas}
+                      {t('Копии · {count}', {
+                        count: item.minReplicas === item.maxReplicas
+                          ? item.minReplicas
+                          : item.minReplicas + '–' + item.maxReplicas,
+                      })}
                     </span>
                     <Icon name="chevronRight" />
                   </button>
@@ -498,7 +517,7 @@ function ClassList({
               ))}
             </div>
           ) : (
-            <p className="settings-empty">Классы хранения ещё не созданы.</p>
+            <p className="settings-empty">{t('Классы хранения ещё не созданы.')}</p>
           )}
         </section>
       )}

@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { localizeMessage, useI18n } from '../i18n'
 import { Icon } from '../layout/Icon'
 import { useResource } from '../layout/Resource'
 import { accessToken } from '../auth/session'
@@ -84,6 +85,7 @@ export function ObjectActions({
   objectKey: string
   file: Metadata
 }) {
+  const { t, locale } = useI18n()
   const loadMode = useCallback(
     (signal: AbortSignal) =>
       request<{ mode: string }>('/v1/buckets/' + encodeURIComponent(bucket) + '/read-mode', { signal }),
@@ -101,10 +103,10 @@ export function ObjectActions({
     [busy, setBusy] = useState(false)
   return (
     <section className="toolbar file-actions" aria-labelledby="object-actions-title">
-      <h2 id="object-actions-title">Действия с файлом</h2>
+      <h2 id="object-actions-title">{t('Действия с файлом')}</h2>
       {visibility.state.mode === 'ready' && visibility.state.value.mode === 'PUBLIC' && (
         <a href={publicUrl.href} target="_blank" rel="noopener noreferrer">
-          Открыть публичный файл
+          {t('Открыть публичный файл')}
         </a>
       )}
       <div>
@@ -122,7 +124,7 @@ export function ObjectActions({
             }
           }}
         >
-          <Icon name="download" size={16} />Скачать
+          <Icon name="download" size={16} />{t('Скачать')}
         </button>
       </div>
       {canShare && (
@@ -146,7 +148,7 @@ export function ObjectActions({
           }}
         >
           <label>
-            Срок ссылки, секунд
+            {t('Срок ссылки, секунд')}
             <input
               value={ttl}
               type="number"
@@ -155,22 +157,22 @@ export function ObjectActions({
               onChange={(e) => setTtl(e.target.valueAsNumber)}
             />
           </label>
-          <button className="object-entry" disabled={busy}><Icon name="link" size={16} />Выдать временную ссылку</button>
+          <button className="object-entry" disabled={busy}><Icon name="link" size={16} />{t('Выдать временную ссылку')}</button>
         </form>
       )}
       {canShare && link && (
         <div className="share-result">
           <label>
-            Ссылка до {new Date(link.expiresAt).toLocaleString('ru')}
+            {t('Ссылка до {expires}', { expires: new Date(link.expiresAt).toLocaleString(locale) })}
             <input readOnly value={link.url} onFocus={(e) => e.target.select()} />
           </label>
           <a href={link.url} target="_blank" rel="noopener noreferrer">
-            Открыть временную ссылку
+            {t('Открыть временную ссылку')}
           </a>{' '}
-          <button onClick={() => setLink(undefined)}>Скрыть ссылку</button>
+          <button onClick={() => setLink(undefined)}>{t('Скрыть ссылку')}</button>
         </div>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{localizeMessage(error, locale)}</p>}
     </section>
   )
 }
