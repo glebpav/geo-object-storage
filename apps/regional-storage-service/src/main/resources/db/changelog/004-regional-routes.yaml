@@ -1,0 +1,36 @@
+databaseChangeLog:
+  - changeSet:
+      id: 004-regional-routes-and-read-admission
+      author: geo-object-storage
+      changes:
+        - createTable:
+            tableName: route_head
+            columns:
+              - column: { name: bucket_id, type: uuid, constraints: { nullable: false } }
+              - column: { name: object_key, type: text, constraints: { nullable: false } }
+              - column: { name: catalog_revision, type: bigint, constraints: { nullable: false } }
+              - column: { name: deleted, type: boolean, constraints: { nullable: false } }
+              - column: { name: snapshot, type: jsonb, constraints: { nullable: false } }
+        - addPrimaryKey:
+            tableName: route_head
+            columnNames: bucket_id,object_key
+            constraintName: pk_route_head
+        - createTable:
+            tableName: active_read
+            columns:
+              - column: { name: id, type: uuid, constraints: { primaryKey: true, nullable: false } }
+              - column: { name: representation_id, type: uuid, constraints: { nullable: false } }
+              - column: { name: instance_id, type: text, constraints: { nullable: false } }
+              - column: { name: process_run_id, type: uuid, constraints: { nullable: false } }
+              - column: { name: opened_at, type: timestamptz, defaultValueComputed: now() }
+        - addForeignKeyConstraint:
+            baseTableName: active_read
+            baseColumnNames: representation_id
+            referencedTableName: local_representation
+            referencedColumnNames: id
+            constraintName: fk_read_representation
+        - createIndex:
+            tableName: active_read
+            indexName: active_read_representation
+            columns:
+              - column: { name: representation_id }

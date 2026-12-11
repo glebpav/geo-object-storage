@@ -191,6 +191,103 @@ public final class StorageClient implements AutoCloseable {
         return Optional.of(objectMapper.readValue(result.body(), WriteReceipt.class));
     }
 
+    public record Metadata(
+            String key, UUID revisionId, long sourceSize, String contentType, String checksum, java.time.Instant publishedAt
+    ) {}
+    public record Entry(String key, UUID revisionId, long sourceSize, java.time.Instant publishedAt) {}
+    public record Page(List<Entry> items, String nextCursor) {}
+    public record Download(UUID revisionId, long sourceSize, String checksum, java.io.InputStream input)
+            implements AutoCloseable {
+        @Override
+        public void close() throws IOException {
+            input.close();
+        }
+    }
+
+    public Metadata stat(UUID bucketId, String key) throws IOException, InterruptedException {
+        URI uri = center.resolve("/v1/buckets/" + bucketId + "/metadata?key=" + encode(key));
+        var result = send(HttpRequest.newBuilder(uri).GET());
+        require(result, 200);
+        return objectMapper.readValue(result.body(), Metadata.class);
+    }
+
+    public Page list(
+            UUID bucketId,
+            String prefix,
+            String cursor,
+            int limit
+    ) throws IOException, InterruptedException {
+        URI uri = center.resolve("/v1/buckets/" + bucketId + "/objects?prefix=" + encode(prefix)
+                + "&limit=" + limit + (cursor == null ? "" : "&cursor=" + encode(cursor)));
+        var result = send(HttpRequest.newBuilder(uri).GET());
+        require(result, 200);
+        return objectMapper.readValue(result.body(), Page.class);
+    }
+
+    public Download get(UUID bucketId, String key) throws IOException, InterruptedException {
+        var bootstrap = directory();
+        String origin = bootstrap.recommendedRegion();
+        String path = objectPath(bucketId, key);
+        UUID logicalRead = UUID.randomUUID();
+        IOException last = null;
+        for (boolean refresh : List.of(false, true)) {
+            var pending = new java.util.ArrayDeque<String>();
+            var visited = new java.util.HashSet<String>();
+            pending.add(origin);
+            while (!pending.isEmpty()) {
+                String candidate = pending.removeFirst();
+                if (!visited.add(candidate)) {
+                    continue;
+                }
+                String query = refresh && candidate.equals(origin) ? "&refresh=true" : "";
+                URI uri = bootstrap.endpoint(candidate).resolve(path + query);
+                var request = HttpRequest.newBuilder(uri).header("X-Logical-Read-Id", logicalRead.toString())
+                        .header("X-Read-Origin", origin).GET();
+                HttpResponse<java.io.InputStream> response;
+                try {
+                    response = send(request, HttpResponse.BodyHandlers.ofInputStream());
+                } catch (IOException failure) {
+                    last = failure;
+                    continue;
+                }
+                var body = response.body();
+                if (response.statusCode() == 200 && response.headers().firstValue("X-Storage-Response")
+                        .orElse("").equals("data")) {
+                    try {
+                        var headers = response.headers();
+                        String profile = headers.firstValue("X-Profile").orElseThrow();
+                        if (!profile.equals("NONE")) {
+                            throw new IOException("Unsupported storage profile " + profile);
+                        }
+                        return new Download(UUID.fromString(headers.firstValue("X-Revision-Id").orElseThrow()),
+                                Long.parseLong(headers.firstValue("X-Source-Size").orElseThrow()),
+                                headers.firstValue("X-Checksum").orElseThrow(), body);
+                    } catch (IOException | RuntimeException invalid) {
+                        body.close();
+                        throw invalid;
+                    }
+                }
+                try (body) {
+                    if (response.statusCode() == 409 || response.statusCode() >= 500) {
+                        last = new HttpFailure(response.statusCode());
+                        continue;
+                    }
+                    require(response, 200);
+                    if (!response.headers().firstValue("X-Storage-Response").orElse("").equals("route")) {
+                        throw new IOException("Invalid routing response");
+                    }
+                    for (var replica : objectMapper.readTree(body).path("replicas")) {
+                        String region = replica.path("regionId").asString();
+                        if (bootstrap.regions().stream().anyMatch(known -> known.id().equals(region))) {
+                            pending.add(region);
+                        }
+                    }
+                }
+            }
+        }
+        throw last == null ? new IOException("No serving copy for object") : last;
+    }
+
     private HttpResponse<byte[]> send(HttpRequest.Builder request) throws IOException, InterruptedException {
         return send(request, HttpResponse.BodyHandlers.ofByteArray());
     }

@@ -2,6 +2,7 @@ package io.geostore.region.adapter.messaging;
 
 import io.geostore.region.application.usecase.access.ApplyBucketGrantUseCase;
 import io.geostore.region.application.boundary.PermissionsProjection;
+import io.geostore.region.application.usecase.read.ApplyCatalogRecordUseCase;
 import jakarta.annotation.PreDestroy;
 import java.time.Duration;
 import java.util.List;
@@ -17,16 +18,19 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 class RegionalEventConsumer {
     private final ApplyBucketGrantUseCase applyBucketGrantUseCase;
+    private final ApplyCatalogRecordUseCase applyCatalogRecordUseCase;
     private final ObjectMapper objectMapper;
     private final KafkaConsumer<String,String> kafkaConsumer;
 
     RegionalEventConsumer(
             ApplyBucketGrantUseCase applyBucketGrantUseCase,
+            ApplyCatalogRecordUseCase applyCatalogRecordUseCase,
             ObjectMapper objectMapper,
             @Value("${spring.kafka.bootstrap-servers}") String brokers,
             @Value("${REGION_ID}") String regionId
     ) {
         this.applyBucketGrantUseCase = applyBucketGrantUseCase;
+        this.applyCatalogRecordUseCase = applyCatalogRecordUseCase;
         this.objectMapper = objectMapper;
         kafkaConsumer = new KafkaConsumer<>(Map.of(
                 "bootstrap.servers", brokers,
@@ -35,7 +39,7 @@ class RegionalEventConsumer {
                 "auto.offset.reset", "earliest",
                 "max.poll.records", 1
         ), new StringDeserializer(), new StringDeserializer());
-        kafkaConsumer.subscribe(List.of("bucket.permissions"));
+        kafkaConsumer.subscribe(List.of("bucket.permissions", "catalog.events"));
     }
 
     @Scheduled(fixedDelayString = "${catalog.poll-delay-ms:100}")
@@ -43,8 +47,12 @@ class RegionalEventConsumer {
         var records = kafkaConsumer.poll(Duration.ofMillis(200));
         for (var record : records) {
             try {
-                var event = objectMapper.readValue(record.value(), PermissionsProjection.Event.class);
-                applyBucketGrantUseCase.execute(event);
+                if (record.topic().equals("catalog.events")) {
+                    applyCatalogRecordUseCase.execute(record.value());
+                } else {
+                    var event = objectMapper.readValue(record.value(), PermissionsProjection.Event.class);
+                    applyBucketGrantUseCase.execute(event);
+                }
                 kafkaConsumer.commitSync();
             } catch (RuntimeException error) {
                 kafkaConsumer.seek(new TopicPartition(record.topic(), record.partition()), record.offset());

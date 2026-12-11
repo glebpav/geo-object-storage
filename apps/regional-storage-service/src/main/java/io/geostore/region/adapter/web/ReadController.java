@@ -1,0 +1,150 @@
+package io.geostore.region.adapter.web;
+
+import io.geostore.region.application.boundary.ReadCatalog;
+import io.geostore.region.application.boundary.RepresentationSource;
+import io.geostore.region.application.usecase.read.GetObjectUseCase;
+import io.geostore.region.domain.model.CatalogRecord;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpRange;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+import io.geostore.region.domain.model.PhysicalReadFailure;
+import tools.jackson.databind.ObjectMapper;
+
+@RestController
+public class ReadController {
+    private final GetObjectUseCase getObjectUseCase;
+    private final RepresentationSource representationSource;
+    private final ReadCatalog readCatalog;
+    private final ObjectMapper objectMapper;
+
+    public ReadController(
+            GetObjectUseCase getObjectUseCase,
+            RepresentationSource representationSource,
+            ReadCatalog readCatalog,
+            ObjectMapper objectMapper
+    ) {
+        this.getObjectUseCase = getObjectUseCase;
+        this.representationSource = representationSource;
+        this.readCatalog = readCatalog;
+        this.objectMapper = objectMapper;
+    }
+
+    @GetMapping("/v1/buckets/{bucketId}/object")
+    public void get(
+            @PathVariable UUID bucketId,
+            @RequestParam String key,
+            @RequestParam(defaultValue = "false") boolean refresh,
+            @RequestHeader(value = "X-Expected-Revision", required = false) UUID expectedRevision,
+            @RequestHeader(value = "X-Expected-Representation", required = false) UUID expectedRepresentation,
+            @RequestHeader(value = "X-Expected-Encoded-Checksum", required = false) String expectedChecksum,
+            @RequestHeader(value = HttpHeaders.RANGE, required = false) String range,
+            @AuthenticationPrincipal Jwt jwt,
+            HttpServletResponse response
+    ) throws IOException {
+        var admission = getObjectUseCase.execute(
+                bucketId, key, UUID.fromString(jwt.getSubject()), refresh, expectedRevision,
+                expectedRepresentation, expectedChecksum
+        );
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        if (admission.replica() == null) {
+            response.setHeader("X-Storage-Response", "route");
+            response.setContentType("application/json");
+            objectMapper.writeValue(response.getOutputStream(), PublicRoute.from(admission.record()));
+            return;
+        }
+        try {
+            stream(admission, range, response);
+        } finally {
+            readCatalog.release(admission.readId());
+        }
+    }
+
+    private void stream(
+            ReadCatalog.Admission admission,
+            String rawRange,
+            HttpServletResponse response
+    ) throws IOException {
+        var record = admission.record();
+        var replica = admission.replica();
+        long length = replica.encodedLength();
+        long first = 0;
+        long last = length - 1;
+        if (rawRange != null) {
+            try {
+                var ranges = HttpRange.parseRanges(rawRange);
+                if (ranges.size() != 1 || length == 0) {
+                    throw new IllegalArgumentException();
+                }
+                first = ranges.getFirst().getRangeStart(length);
+                last = ranges.getFirst().getRangeEnd(length);
+                if (first < 0 || first >= length || last < first) {
+                    throw new IllegalArgumentException();
+                }
+            } catch (IllegalArgumentException error) {
+                response.setHeader("Content-Range", "bytes */" + length);
+                throw new ResponseStatusException(HttpStatus.REQUESTED_RANGE_NOT_SATISFIABLE);
+            }
+        }
+        String storeRange = rawRange == null ? null : "bytes=" + first + "-" + last;
+        try (var input = representationSource.open(replica.physicalKey(), storeRange)) {
+            response.setStatus(rawRange == null ? 200 : 206);
+            response.setHeader("Accept-Ranges", "bytes");
+            response.setHeader("X-Storage-Response", "data");
+            response.setHeader("X-Revision-Id", record.revisionId().toString());
+            response.setHeader("X-Representation-Id", replica.representationId().toString());
+            response.setHeader("X-Profile", replica.profile());
+            response.setHeader("X-Source-Size", Long.toString(record.sourceSize()));
+            response.setHeader("X-Checksum", record.checksum());
+            response.setHeader("X-Encoded-Length", Long.toString(length));
+            response.setHeader("X-Encoded-Checksum", replica.encodedChecksum());
+            response.setContentType(record.contentType());
+            response.setContentLengthLong(last - first + 1);
+            if (rawRange != null) {
+                response.setHeader("Content-Range", "bytes " + first + "-" + last + "/" + length);
+            }
+            input.transferTo(response.getOutputStream());
+        } catch (PhysicalReadFailure error) {
+            if (error.isMissing()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "ROUTE_STALE", error);
+            }
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Object store unavailable", error);
+        }
+    }
+
+    private record PublicRoute(
+            UUID bucketId, String key, UUID revisionId, long catalogRevision,
+            long sourceSize, String contentType, String checksum, List<PublicReplica> replicas
+    ) {
+        static PublicRoute from(CatalogRecord record) {
+            return new PublicRoute(
+                    record.bucketId(), record.key(), record.revisionId(), record.catalogRevision(),
+                    record.sourceSize(), record.contentType(), record.checksum(),
+                    record.replicas().stream().map(PublicReplica::from).toList()
+            );
+        }
+    }
+
+    private record PublicReplica(
+            String regionId, String endpoint, UUID representationId, String profile,
+            long encodedLength, String encodedChecksum
+    ) {
+        static PublicReplica from(CatalogRecord.Replica replica) {
+            return new PublicReplica(
+                    replica.regionId(), replica.endpoint(), replica.representationId(), replica.profile(),
+                    replica.encodedLength(), replica.encodedChecksum()
+            );
+        }
+    }
+}
