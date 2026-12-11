@@ -1,6 +1,5 @@
 package io.geostore.policy.adapter.kafka;
 
-import io.geostore.policy.application.usecase.EvaluateRevisionUseCase;
 import org.apache.kafka.clients.consumer.AcknowledgeType;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -10,6 +9,7 @@ import org.apache.kafka.common.serialization.StringDeserializer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.SmartLifecycle;
+
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
@@ -17,10 +17,11 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Properties;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 public final class EvaluationJobConsumer implements SmartLifecycle {
     private static final Logger LOG = LoggerFactory.getLogger(EvaluationJobConsumer.class);
-    private final EvaluateRevisionUseCase evaluateRevisionUseCase;
+    private final Consumer<UUID> evaluate;
     private final ObjectMapper objectMapper;
     private final String bootstrapServers;
     private volatile boolean running;
@@ -28,11 +29,11 @@ public final class EvaluationJobConsumer implements SmartLifecycle {
     private Thread thread;
 
     public EvaluationJobConsumer(
-        EvaluateRevisionUseCase evaluateRevisionUseCase,
+        Consumer<UUID> evaluate,
         ObjectMapper objectMapper,
         String bootstrapServers
     ) {
-        this.evaluateRevisionUseCase = evaluateRevisionUseCase;
+        this.evaluate = evaluate;
         this.objectMapper = objectMapper;
         this.bootstrapServers = bootstrapServers;
     }
@@ -65,11 +66,12 @@ public final class EvaluationJobConsumer implements SmartLifecycle {
             "explicit"
         );
         while (running) {
-            try (var consumer = new KafkaShareConsumer<>(
-                config,
-                new StringDeserializer(),
-                new StringDeserializer()
-            )) {
+            try (var consumer =
+                    new KafkaShareConsumer<>(
+                        config,
+                        new StringDeserializer(),
+                        new StringDeserializer()
+                    )) {
                 kafkaShareConsumer = consumer;
                 consumer.subscribe(List.of("model.jobs"));
                 while (running) {
@@ -106,7 +108,9 @@ public final class EvaluationJobConsumer implements SmartLifecycle {
     private AcknowledgeType process(ConsumerRecord<String, String> record) {
         UUID jobId;
         try {
-            jobId = UUID.fromString(objectMapper.readTree(record.value()).path("jobId").asString(""));
+            jobId =
+                    UUID.fromString(
+                            objectMapper.readTree(record.value()).path("jobId").asString(""));
         } catch (IllegalArgumentException | JacksonException e) {
             LOG.error(
                 "Invalid model.jobs envelope at partition {}, offset {}",
@@ -116,7 +120,7 @@ public final class EvaluationJobConsumer implements SmartLifecycle {
             return AcknowledgeType.REJECT;
         }
         try {
-            evaluateRevisionUseCase.execute(jobId);
+            evaluate.accept(jobId);
             return AcknowledgeType.ACCEPT;
         } catch (RuntimeException e) {
             LOG.warn(

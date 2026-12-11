@@ -45,10 +45,16 @@ public final class StorageClient implements AutoCloseable {
             String fallbackRegion,
             long freshnessMs,
             long minProbePauseMs,
-            int probeBytes
+            int probeBytes, Long probeBudgetBytes, Long budgetWindowMs, Long routingVersion
     ) {
         public Bootstrap {
             regions = List.copyOf(regions);
+            // Older directories carry freshness and pauses but no explicit traffic allowance.
+            if (probeBudgetBytes == null || budgetWindowMs == null) {
+                probeBudgetBytes=0L;
+                budgetWindowMs=60_000L;
+            }
+            if (routingVersion==null) routingVersion=0L;
         }
 
         public URI endpoint(String id) throws IOException {
@@ -127,7 +133,8 @@ public final class StorageClient implements AutoCloseable {
                     synchronized(this) {
                     if(generation!=networkGeneration) return bootstrap;
                     regionSelector.configure(Duration.ofMillis(bootstrap.freshnessMs()),
-                            Duration.ofMillis(bootstrap.minProbePauseMs()),bootstrap.probeBytes());
+                            Duration.ofMillis(bootstrap.minProbePauseMs()),bootstrap.probeBytes(),bootstrap.probeBudgetBytes(),
+                            Duration.ofMillis(Math.max(1,bootstrap.budgetWindowMs())));
                     lastRefresh.set(System.nanoTime());
                     cachedDirectory=bootstrap;
                     }

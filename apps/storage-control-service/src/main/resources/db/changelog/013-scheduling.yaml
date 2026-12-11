@@ -1,0 +1,105 @@
+databaseChangeLog:
+  - changeSet:
+      id: 013-scheduling
+      author: geo-object-storage
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE scheduler_config (
+                version bigint PRIMARY KEY, settings jsonb NOT NULL, author_id uuid, created_at timestamptz NOT NULL DEFAULT now()
+              );
+              INSERT INTO scheduler_config(version, settings) VALUES
+                (1, '{"enabled":["INTENSITY","GEOGRAPHY","IDLE","PERIODIC","ENVIRONMENT"],"windowSeconds":3600,
+                      "smoothingFactor":0.5,"absoluteRatePerHour":10,"relativeRate":0.3,"shareDelta":0.2,
+                      "minimumReads":10,"consecutiveWindows":2,"idleSeconds":86400,"minimumPauseSeconds":3600,
+                      "reviewSeconds":86400,"batchSize":100,"maxConcurrent":2}');
+              CREATE TABLE evaluation_scan (
+                request_id uuid PRIMARY KEY, actor_id uuid, scope jsonb NOT NULL,
+                kind text NOT NULL, config_version bigint NOT NULL REFERENCES scheduler_config(version),
+                scan_at timestamptz NOT NULL, cursor_id uuid, complete boolean NOT NULL DEFAULT false
+              );
+              CREATE INDEX ix_scan_pending ON evaluation_scan(scan_at, request_id) WHERE NOT complete;
+              CREATE TABLE evaluation_scan_clock (
+                config_version bigint PRIMARY KEY REFERENCES scheduler_config(version), through_at timestamptz NOT NULL
+              );
+              CREATE TABLE evaluation_signal (
+                signal_id uuid PRIMARY KEY, revision_id uuid NOT NULL REFERENCES object_revision(id),
+                kind text NOT NULL, config_version bigint NOT NULL REFERENCES scheduler_config(version),
+                requested_at timestamptz NOT NULL, snapshot jsonb, decision jsonb,
+                status text NOT NULL DEFAULT 'PENDING', applied_at timestamptz
+              );
+              CREATE INDEX ix_signal_pending ON evaluation_signal(revision_id,requested_at,signal_id) WHERE status='PENDING';
+              CREATE TABLE evaluation_progress (
+                revision_id uuid PRIMARY KEY REFERENCES object_revision(id), progress jsonb NOT NULL
+              );
+              CREATE TABLE demand_read (
+                subject_id uuid NOT NULL, logical_read_id uuid NOT NULL, revision_id uuid NOT NULL REFERENCES object_revision(id),
+                origin_region text REFERENCES region(id), observed_at timestamptz, served_at timestamptz,
+                PRIMARY KEY(subject_id,logical_read_id,revision_id)
+              );
+              CREATE INDEX ix_demand_window ON demand_read(observed_at,revision_id,origin_region) WHERE served_at IS NOT NULL;
+              CREATE TABLE demand_coverage (
+                region_id text PRIMARY KEY REFERENCES region(id),
+                coverage_start timestamptz NOT NULL, covered_until timestamptz NOT NULL
+              );
+  - changeSet:
+      id: 013-model-configuration
+      author: geo-object-storage
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE scheduler_config ADD COLUMN model jsonb NOT NULL DEFAULT
+                '{
+                  "parameters": {
+                    "latencyWeight": 0.3,
+                    "storageWeight": 0.25,
+                    "networkWeight": 0.2,
+                    "syncWeight": 0.1,
+                    "cpuWeight": 0.05,
+                    "migrationWeight": 0.1,
+                    "availabilityWeight": 1,
+                    "budgetWeight": 1,
+                    "riskCoefficient": 1,
+                    "smoothingFactor": 0.7,
+                    "addReplicaThreshold": 0.05,
+                    "deleteReplicaThreshold": 0.1,
+                    "compressionChangeThreshold": 0.05,
+                    "minimumCompressionRatio": 1.2,
+                    "latencyBeta": 100,
+                    "storageBeta": 10,
+                    "networkBeta": 10,
+                    "syncBeta": 10,
+                    "cpuBeta": 10,
+                    "migrationBeta": 10,
+                    "robustLatencyEnabled": true,
+                    "useAvailabilityPenalty": true,
+                    "useBudgetPenalty": false,
+                    "budgetLimit": null,
+                    "hotK": 0.05,
+                    "hotThreshold": 100
+                  },
+                  "minHistoryObjectHours": 24,
+                  "latencySlaMs": 100,
+                  "availabilityRequirement": 0.99
+                }'::jsonb;
+  - changeSet:
+      id: 013-evaluation-budget
+      author: geo-object-storage
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE evaluation_slot (
+                claim_id uuid PRIMARY KEY, job_id uuid NOT NULL UNIQUE REFERENCES evaluation_job(job_id),
+                lease_until timestamptz NOT NULL
+              );
+  - changeSet:
+      id: 013-replica-loss
+      author: geo-object-storage
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE replica_loss_evidence(
+                representation_id uuid PRIMARY KEY REFERENCES object_representation, region_id text NOT NULL REFERENCES region,
+                revision_id uuid NOT NULL REFERENCES object_revision, condition text NOT NULL,
+                first_observed_at timestamptz NOT NULL, confirmed_at timestamptz NOT NULL
+              );

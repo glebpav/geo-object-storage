@@ -20,3 +20,12 @@ databaseChangeLog:
   - include:
       file: 011-compression.yaml
       relativeToChangelogFile: true
+  - include:
+      file: 013-console-settings.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: 013-identity-admin.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: 013-scheduling.yaml
+      relativeToChangelogFile: true

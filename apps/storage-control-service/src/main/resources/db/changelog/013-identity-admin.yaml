@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: 013-region-enrollment
+      author: geo-storage
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE region_enrollment (
+                registration_id uuid PRIMARY KEY,
+                region_id text NOT NULL REFERENCES region(id),
+                instance_name text NOT NULL,
+                subject_id uuid UNIQUE REFERENCES region_instance(id),
+                UNIQUE(region_id,instance_name)
+              );

@@ -1,6 +1,9 @@
 package io.geostore.region.adapter.web;
 
 import io.geostore.region.application.boundary.ReadCatalog;
+import io.geostore.region.adapter.scheduling.ReadTelemetry;
+import io.geostore.region.adapter.scheduling.ReplicaAuditor;
+import org.springframework.beans.factory.annotation.Value;
 import io.geostore.region.application.boundary.RepresentationSource;
 import io.geostore.region.application.usecase.read.GetObjectUseCase;
 import io.geostore.region.domain.model.CatalogRecord;
@@ -28,17 +31,26 @@ public class ReadController {
     private final RepresentationSource representationSource;
     private final ReadCatalog readCatalog;
     private final ObjectMapper objectMapper;
+    private final ReadTelemetry readTelemetry;
+    private final ReplicaAuditor replicaAuditor;
+    private final String regionId;
 
     public ReadController(
             GetObjectUseCase getObjectUseCase,
             RepresentationSource representationSource,
             ReadCatalog readCatalog,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            ReadTelemetry readTelemetry,
+            ReplicaAuditor replicaAuditor,
+            @Value("${REGION_ID}") String regionId
     ) {
         this.getObjectUseCase = getObjectUseCase;
         this.representationSource = representationSource;
         this.readCatalog = readCatalog;
         this.objectMapper = objectMapper;
+        this.readTelemetry = readTelemetry;
+        this.replicaAuditor = replicaAuditor;
+        this.regionId = regionId;
     }
 
     @GetMapping("/v1/buckets/{bucketId}/object")
@@ -51,21 +63,28 @@ public class ReadController {
             @RequestHeader(value = "X-Expected-Representation", required = false) UUID expectedRepresentation,
             @RequestHeader(value = "X-Expected-Encoded-Checksum", required = false) String expectedChecksum,
             @RequestHeader(value = HttpHeaders.RANGE, required = false) String range,
+            @RequestHeader(value = "X-Logical-Read-Id", required = false) UUID logicalReadId,
+            @RequestHeader(value = "X-Read-Origin", required = false) String requestedOrigin,
             @AuthenticationPrincipal Jwt jwt,
             HttpServletResponse response
     ) throws IOException {
+        UUID subjectId = UUID.fromString(jwt.getSubject());
+        UUID readId = logicalReadId == null ? UUID.randomUUID() : logicalReadId;
+        boolean origin = requestedOrigin == null || regionId.equals(requestedOrigin);
         var admission = getObjectUseCase.execute(
-                bucketId, key, UUID.fromString(jwt.getSubject()), refresh, expectedRevision,
+                bucketId, key, subjectId, refresh, expectedRevision,
                 expectedRepresentation, expectedChecksum
         );
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
         try {
             if (routeOnly || admission.replica() == null) {
+                readTelemetry.observe(admission.record().revisionId(), subjectId, readId, origin, false);
                 response.setHeader("X-Storage-Response", "route");
                 response.setContentType("application/json");
                 objectMapper.writeValue(response.getOutputStream(), PublicRoute.from(admission.record()));
             } else {
-                stream(admission, range, response);
+                stream(admission, range, response, () -> readTelemetry.observe(
+                        admission.record().revisionId(), subjectId, readId, origin, true));
             }
         } finally {
             if (admission.readId() != null) {
@@ -77,7 +96,8 @@ public class ReadController {
     private void stream(
             ReadCatalog.Admission admission,
             String rawRange,
-            HttpServletResponse response
+            HttpServletResponse response,
+            Runnable served
     ) throws IOException {
         var record = admission.record();
         var replica = admission.replica();
@@ -117,9 +137,18 @@ public class ReadController {
             if (rawRange != null) {
                 response.setHeader("Content-Range", "bytes " + first + "-" + last + "/" + length);
             }
-            input.transferTo(response.getOutputStream());
+            // Count a read only after its first successful write; empty objects have a confirmed empty response.
+            var output = response.getOutputStream();
+            if (length > 0) {
+                byte[] firstChunk = input.readNBytes((int) Math.min(last - first + 1, 8192));
+                if (firstChunk.length == 0) throw new java.io.EOFException("Representation ended before first byte");
+                output.write(firstChunk);
+            }
+            served.run();
+            input.transferTo(output);
         } catch (PhysicalReadFailure error) {
             if (error.isMissing()) {
+                replicaAuditor.suspect(record.revisionId(), replica);
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "ROUTE_STALE", error);
             }
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Object store unavailable", error);

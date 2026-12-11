@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: 013-console-settings
+      author: geo-object-storage
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE routing_config (
+                version bigint PRIMARY KEY, fallback_region_id text REFERENCES region,
+                freshness_ms bigint NOT NULL CHECK (freshness_ms > 0), min_probe_pause_ms bigint NOT NULL CHECK (min_probe_pause_ms > 0),
+                probe_size_bytes integer NOT NULL CHECK (probe_size_bytes > 0), probe_budget_bytes bigint NOT NULL CHECK (probe_budget_bytes >= probe_size_bytes),
+                budget_window_ms bigint NOT NULL CHECK (budget_window_ms > 0), updated_by uuid, updated_at timestamptz DEFAULT now() NOT NULL
+              );
+              INSERT INTO routing_config VALUES (1,NULL,300000,60000,65536,262144,300000,NULL,now());

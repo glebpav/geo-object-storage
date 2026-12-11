@@ -52,6 +52,11 @@ function run(command, args, extra = {}) {
   return result.stdout.trim()
 }
 function compose(...args) {
+  if (args[0] === 'start') {
+    const id = compose('ps', '-a', '-q', args[1])
+    assert.match(id, /^[0-9a-f]{12,64}$/)
+    return run('docker', ['start', id])
+  }
   return run('docker', [
     'compose',
     '-p',
@@ -100,8 +105,10 @@ async function until(description, check, timeout = 120000) {
 try {
   const classpath = run('./gradlew', [
     '-q',
+    '-p',
+    process.env.SDK_PROJECT_DIR ?? root,
     '-I',
-    'apps/admin-console/e2e/sdk.gradle',
+    resolve(root, 'apps/admin-console/e2e/sdk.gradle'),
     ':libraries:storage-client-sdk:consoleSmokeClasspath',
   ])
     .split('\n')
@@ -137,11 +144,12 @@ try {
   const created = await call('/v1/buckets', control, 'POST', { requestId: randomUUID(), name })
   assert([200, 201].includes(created.status), 'bucket created')
   const bucket = created.body.id
-  await until(
-    'regional writer grant',
-    async () =>
-      (await call(`/v1/buckets/${bucket}/access?action=WRITE`, 'https://localhost:18444')).status === 204,
-  )
+  for (const endpoint of ['https://localhost:18444', 'https://localhost:18445', 'https://localhost:18446']) {
+    await until(
+      'owner grant in ' + endpoint,
+      async () => (await call(`/v1/buckets/${bucket}/access?action=WRITE`, endpoint)).status === 204,
+    )
+  }
   await writeFile(file, randomBytes(256 * 1024))
   const sdk = (action) =>
     run(

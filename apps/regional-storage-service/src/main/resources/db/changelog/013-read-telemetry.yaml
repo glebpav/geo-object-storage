@@ -1,0 +1,33 @@
+databaseChangeLog:
+  - changeSet:
+      id: 013-read-telemetry
+      author: geo-object-storage
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE read_telemetry_clock (
+                singleton boolean PRIMARY KEY CHECK(singleton), started_at timestamptz NOT NULL,
+                covered_until timestamptz NOT NULL
+              );
+              INSERT INTO read_telemetry_clock VALUES (true,clock_timestamp(),clock_timestamp());
+              CREATE TABLE read_telemetry (
+                sequence_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, revision_id uuid NOT NULL, subject_id uuid NOT NULL,
+                read_id uuid NOT NULL, kind text NOT NULL CHECK(kind IN ('ORIGIN','SERVED')), observed_at timestamptz NOT NULL,
+                sent boolean NOT NULL DEFAULT false, UNIQUE(revision_id,subject_id,read_id,kind)
+              );
+              CREATE INDEX ix_read_telemetry_unsent ON read_telemetry(sequence_id) WHERE NOT sent;
+  - changeSet:
+      id: 013-replica-verification
+      author: geo-object-storage
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE replica_audit (
+                representation_id uuid PRIMARY KEY REFERENCES local_representation, revision_id uuid NOT NULL,
+                physical_key text NOT NULL, encoded_length bigint NOT NULL, encoded_checksum text NOT NULL,
+                due_at timestamptz NOT NULL DEFAULT now(), claim_id uuid, first_problem_at timestamptz, problem text,
+                retired boolean NOT NULL DEFAULT false
+              );
+              CREATE INDEX ix_replica_audit_due ON replica_audit(due_at) WHERE NOT retired;
+              CREATE TABLE replica_audit_scan(singleton boolean PRIMARY KEY CHECK(singleton),bucket_id uuid,object_key text);
+              INSERT INTO replica_audit_scan VALUES(true,NULL,NULL);
