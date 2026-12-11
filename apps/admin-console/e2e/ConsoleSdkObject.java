@@ -70,6 +70,17 @@ class ConsoleSdkObject {
                             path,
                             "application/octet-stream"
                         ).revisionId());
+            } else if ("link".equals(args[0])) {
+                var link = sdk.issueDownloadLink(
+                    bucket,
+                    args[3],
+                    Duration.ofMinutes(1)
+                );
+                if (!"https".equals(link.url().getScheme()) || !link.url().getPath().startsWith("/s/")
+                        || !link.expiresAt().isAfter(java.time.Instant.now())) {
+                    throw new AssertionError("SDK issued an invalid download link");
+                }
+                System.out.println(link.revisionId());
             } else if ("download".equals(args[0])) {
                 sdk.downloadTo(
                     bucket,

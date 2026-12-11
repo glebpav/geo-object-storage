@@ -222,6 +222,7 @@ try {
   await page.getByRole('link', { name: 'Операция →' }).first().click()
   await page.getByRole('heading', { name: 'Шаги' }).waitFor()
   assert.equal(sdk('get'), revision)
+  assert.equal(sdk('link'), revision)
   console.log(
     'PASS: SDK PUT A, login, prefix, metadata, placement, assign → B confirmed, operation and original bytes via SDK GET.',
   )
