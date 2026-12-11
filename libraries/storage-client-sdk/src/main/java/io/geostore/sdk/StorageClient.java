@@ -1,6 +1,8 @@
 package io.geostore.sdk;
 
 import io.geostore.sdk.auth.AccessTokenProvider;
+import io.geostore.sdk.routing.RegionSelector;
+import java.util.Map;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -88,7 +90,11 @@ public final class StorageClient implements AutoCloseable {
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final ExecutorService background = Executors.newVirtualThreadPerTaskExecutor();
     private final Duration timeout;
+    private final RegionSelector regionSelector = new RegionSelector();
+    private final java.util.concurrent.atomic.AtomicLong lastRefresh = new java.util.concurrent.atomic.AtomicLong();
     private CompletableFuture<Bootstrap> initializing;
+    private volatile Bootstrap cachedDirectory;
+    private long networkGeneration;
 
     public StorageClient(
             URI center,
@@ -111,12 +117,21 @@ public final class StorageClient implements AutoCloseable {
 
     private synchronized CompletableFuture<Bootstrap> initialize() {
         if (initializing == null || initializing.isCompletedExceptionally()) {
+            long generation=networkGeneration;
             initializing = CompletableFuture.supplyAsync(() -> {
                 var uri = center.resolve("/v1/bootstrap" + (regionHint == null ? "" : "?regionHint=" + encode(regionHint)));
                 try {
                     var response = send(HttpRequest.newBuilder(uri).GET());
                     require(response, 200);
-                    return objectMapper.readValue(response.body(), Bootstrap.class);
+                    Bootstrap bootstrap=objectMapper.readValue(response.body(), Bootstrap.class);
+                    synchronized(this) {
+                    if(generation!=networkGeneration) return bootstrap;
+                    regionSelector.configure(Duration.ofMillis(bootstrap.freshnessMs()),
+                            Duration.ofMillis(bootstrap.minProbePauseMs()),bootstrap.probeBytes());
+                    lastRefresh.set(System.nanoTime());
+                    cachedDirectory=bootstrap;
+                    }
+                    return bootstrap;
                 } catch (IOException | InterruptedException error) {
                     throw new java.util.concurrent.CompletionException(error);
                 }
@@ -127,7 +142,20 @@ public final class StorageClient implements AutoCloseable {
 
     public Bootstrap directory() throws IOException, InterruptedException {
         try {
-            return initialize().get();
+            var state=cachedDirectory;
+            if(state==null) state=initialize().get();
+            long last=lastRefresh.get();
+            long now=System.nanoTime();
+            if (now-last>Duration.ofMillis(Math.max(1000,state.freshnessMs())).toNanos()
+                    && lastRefresh.compareAndSet(last,now)) {
+                synchronized (this) {
+                    if(initializing==null || initializing.isDone()) {
+                        initializing=null;
+                        initialize();
+                    }
+                }
+            }
+            return state;
         } catch (ExecutionException error) {
             throw new IOException("Bootstrap failed", error.getCause());
         }
@@ -152,7 +180,10 @@ public final class StorageClient implements AutoCloseable {
             UUID expectedRevision
     ) throws IOException, InterruptedException {
         Bootstrap directory = directory();
-        URI region = directory.endpoint(directory.recommendedRegion());
+        long size=java.nio.file.Files.size(source);
+        var eligible=directory.regions().stream().map(Region::id).toList();
+        String selected=regionSelector.chooseUpload(eligible,directory.recommendedRegion(),size);
+        URI region = directory.endpoint(selected);
         var request = HttpRequest.newBuilder(region.resolve(objectPath(bucketId, key)))
                 .header("Content-Type", contentType)
                 .header("X-Operation-Id", operationId.toString())
@@ -160,11 +191,16 @@ public final class StorageClient implements AutoCloseable {
         if (expectedRevision != null) {
             request.header("X-Expected-Revision", expectedRevision.toString());
         }
-        try {
+        try (var transfer=regionSelector.begin(RegionSelector.Direction.UPLOAD,selected)) {
             var response = send(request);
             if (response.statusCode() < 500) {
                 require(response, 200, 202, 409);
-                return await(objectMapper.readValue(response.body(), WriteReceipt.class));
+                var receipt=objectMapper.readValue(response.body(), WriteReceipt.class);
+                if ("SUCCEEDED".equals(receipt.status()) || "PENDING".equals(receipt.status())) {
+                    transfer.succeeded(size);
+                    probe(directory,bucketId,eligible);
+                }
+                return await(receipt);
             }
             throw new IOException("Temporary upload failure, HTTP " + response.statusCode());
         } catch (HttpFailure permanent) {
@@ -173,7 +209,7 @@ public final class StorageClient implements AutoCloseable {
             try {
                 var outcome = status(operationId);
                 if (outcome.isPresent()) {
-                    return outcome.get();
+                    return await(outcome.get());
                 }
             } catch (IOException unavailable) {
                 uncertain.addSuppressed(unavailable);
@@ -279,12 +315,19 @@ public final class StorageClient implements AutoCloseable {
                 URI uri = bootstrap.endpoint(candidate).resolve(path + query);
                 var request = HttpRequest.newBuilder(uri).header("X-Logical-Read-Id", logicalRead.toString())
                         .header("X-Read-Origin", origin).GET();
+                var transfer=regionSelector.begin(RegionSelector.Direction.DOWNLOAD,candidate);
                 HttpResponse<java.io.InputStream> response;
                 try {
                     response = send(request, HttpResponse.BodyHandlers.ofInputStream());
                 } catch (IOException failure) {
+                    transfer.close();
                     last = failure;
+                    if(candidate.equals(origin)) bootstrap.regions().stream().map(Region::id)
+                            .filter(id->!visited.contains(id)).forEach(pending::add);
                     continue;
+                } catch (InterruptedException | RuntimeException failure) {
+                    transfer.close();
+                    throw failure;
                 }
                 var body = response.body();
                 if (response.statusCode() == 200 && response.headers().firstValue("X-Storage-Response")
@@ -297,31 +340,100 @@ public final class StorageClient implements AutoCloseable {
                         }
                         return new Download(UUID.fromString(headers.firstValue("X-Revision-Id").orElseThrow()),
                                 Long.parseLong(headers.firstValue("X-Source-Size").orElseThrow()),
-                                headers.firstValue("X-Checksum").orElseThrow(), body);
+                                headers.firstValue("X-Checksum").orElseThrow(),
+                                measured(body,transfer,Long.parseLong(headers.firstValue("X-Encoded-Length").orElseThrow())));
                     } catch (IOException | RuntimeException invalid) {
+                        transfer.close();
                         body.close();
                         throw invalid;
                     }
                 }
+                transfer.close();
                 try (body) {
                     if (response.statusCode() == 409 || response.statusCode() >= 500) {
                         last = new HttpFailure(response.statusCode());
+                        if(candidate.equals(origin)) bootstrap.regions().stream().map(Region::id)
+                                .filter(id->!visited.contains(id)).forEach(pending::add);
                         continue;
                     }
                     require(response, 200);
                     if (!response.headers().firstValue("X-Storage-Response").orElse("").equals("route")) {
                         throw new IOException("Invalid routing response");
                     }
+                    var candidates=new java.util.LinkedHashMap<String,Long>();
                     for (var replica : objectMapper.readTree(body).path("replicas")) {
                         String region = replica.path("regionId").asString();
                         if (bootstrap.regions().stream().anyMatch(known -> known.id().equals(region))) {
-                            pending.add(region);
+                            candidates.put(region,replica.path("encodedLength").asLong());
                         }
+                    }
+                    if (!candidates.isEmpty()) {
+                        String first=regionSelector.chooseDownload(candidates,List.copyOf(candidates.keySet()));
+                        pending.add(first);
+                        candidates.keySet().stream().filter(id->!id.equals(first)).forEach(pending::add);
                     }
                 }
             }
         }
         throw last == null ? new IOException("No serving copy for object") : last;
+    }
+
+    public void networkChanged() {
+        regionSelector.networkChanged();
+        synchronized(this) {
+            networkGeneration++;
+            cachedDirectory=null;
+            initializing=null;
+            initialize();
+        }
+    }
+
+    private void probe(Bootstrap directory,UUID bucketId,List<String> eligible) {
+        regionSelector.probeAfterTransfer(eligible,(candidate,bytes)->{
+            URI url=directory.endpoint(candidate).resolve("/v1/buckets/"+bucketId+"/probes");
+            String token=accessTokenProvider.accessToken();
+            var request=HttpRequest.newBuilder(url).timeout(timeout).header("Authorization","Bearer "+token)
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(new byte[bytes])).build();
+            var response=httpClient.send(request,HttpResponse.BodyHandlers.discarding());
+            // A rejected probe consumes its byte budget. The next permitted probe can refresh the token.
+            if(response.statusCode()==401) accessTokenProvider.invalidate(token);
+            require(response,204);
+        });
+    }
+
+    private java.io.InputStream measured(java.io.InputStream input,RegionSelector.Transfer transfer,long expected) {
+        return new java.io.FilterInputStream(input) {
+            long count;
+            private int observed(int read) {
+                if(read>0 && count==0) transfer.firstByte();
+                if (read<0 || (count+=read)==expected) {
+                    if (count==expected) {
+                        transfer.succeeded(count);
+                    } else {
+                        transfer.close();
+                    }
+                }
+                return read;
+            }
+
+            public int read() throws IOException {
+                int result=in.read();
+                observed(result<0 ? -1 : 1);
+                return result;
+            }
+
+            public int read(byte[] buffer,int offset,int length) throws IOException {
+                return observed(in.read(buffer,offset,length));
+            }
+
+            public void close() throws IOException {
+                try {
+                    super.close();
+                } finally {
+                    transfer.close();
+                }
+            }
+        };
     }
 
     private HttpResponse<byte[]> send(HttpRequest.Builder request) throws IOException, InterruptedException {
@@ -373,6 +485,7 @@ public final class StorageClient implements AutoCloseable {
 
     @Override
     public void close() {
+        regionSelector.close();
         background.shutdownNow();
     }
 }

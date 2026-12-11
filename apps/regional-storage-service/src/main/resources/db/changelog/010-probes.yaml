@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: 010-probe-cleanup
+      author: geo-object-storage
+      changes:
+        - createTable:
+            tableName: probe_cleanup
+            columns:
+              - column: { name: physical_key, type: text, constraints: { primaryKey: true, nullable: false } }
+              - column:
+                  name: sweep_after
+                  type: timestamptz
+                  defaultValueComputed: "now() + interval '1 hour'"
+                  constraints: { nullable: false }

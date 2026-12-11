@@ -17,3 +17,6 @@ databaseChangeLog:
   - include:
       file: 009-permission-barriers.yaml
       relativeToChangelogFile: true
+  - include:
+      file: 010-probes.yaml
+      relativeToChangelogFile: true
