@@ -102,6 +102,7 @@ services:
       - ./.local/b-s3.env
     volumes:
       - s3-b-data:/data
+      - ./.local/b-s3.json:/etc/geo/s3.json:ro
 
   s3-c:
     extends: {file: common.yaml, service: s3}
@@ -109,6 +110,7 @@ services:
       - ./.local/c-s3.env
     volumes:
       - s3-c-data:/data
+      - ./.local/c-s3.json:/etc/geo/s3.json:ro
 
   control-a:
     environment:
@@ -169,6 +171,7 @@ services:
     volumes:
       - ./.local/regional-b-db-app:/run/config/spring.datasource.password:ro
       - ./.local/B1-client-secret:/run/secrets/client-secret:ro
+      - ./.local/sources.tsv:/run/secrets/sources.tsv:ro
     depends_on:
       regional-db-b: {condition: service_healthy}
       s3-b: {condition: service_healthy}
@@ -191,6 +194,7 @@ services:
     volumes:
       - ./.local/regional-b-db-app:/run/config/spring.datasource.password:ro
       - ./.local/B2-client-secret:/run/secrets/client-secret:ro
+      - ./.local/sources.tsv:/run/secrets/sources.tsv:ro
     depends_on:
       regional-db-b: {condition: service_healthy}
       s3-b: {condition: service_healthy}
@@ -213,6 +217,7 @@ services:
     volumes:
       - ./.local/regional-c-db-app:/run/config/spring.datasource.password:ro
       - ./.local/C1-client-secret:/run/secrets/client-secret:ro
+      - ./.local/sources.tsv:/run/secrets/sources.tsv:ro
     depends_on:
       regional-db-c: {condition: service_healthy}
       s3-c: {condition: service_healthy}

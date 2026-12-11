@@ -11,3 +11,6 @@ databaseChangeLog:
   - include:
       file: 004-regional-routes.yaml
       relativeToChangelogFile: true
+  - include:
+      file: 005-placement.yaml
+      relativeToChangelogFile: true

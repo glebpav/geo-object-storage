@@ -25,12 +25,27 @@ if [ ! -f tls.pem ]; then
 fi
 for region in a b c; do
     secret "$region-s3-secret"
+    secret "$region-reader-secret"
+    cat > "$region-s3.json.tmp" <<EOF
+{"identities":[
+  {"name":"regional-store","credentials":[{"accessKey":"region-$region","secretKey":"$(cat "$region-s3-secret")"}],"actions":["Admin","Read","Write","List","Tagging"]},
+  {"name":"placement-reader","credentials":[{"accessKey":"reader-$region","secretKey":"$(cat "$region-reader-secret")"}],"actions":["Read:physical-objects"]}
+]}
+EOF
+    chmod 444 "$region-s3.json.tmp"
+    mv -f "$region-s3.json.tmp" "$region-s3.json"
     {
         printf 'AWS_ACCESS_KEY_ID=region-%s\n' "$region"
         printf 'AWS_SECRET_ACCESS_KEY=%s\n' "$(cat "$region-s3-secret")"
         printf 'AWS_REGION=us-east-1\nS3_BUCKET=physical-objects\n'
     } > "$region-s3.env"
 done
+for region in a b c; do
+    printf '%s\thttp://s3-%s:8333\tphysical-objects\treader-%s\t%s\n' \
+        "$(printf '%s' "$region" | tr 'abc' 'ABC')" "$region" "$region" "$(cat "$region-reader-secret")"
+done > sources.tsv.tmp
+chmod 444 sources.tsv.tmp
+mv -f sources.tsv.tmp sources.tsv
 for pair in 'control-a 01 geo-identity' 'control-b 02 geo-identity' 'policy 03 geo-internal' \
             'A1 11 geo-internal' 'B1 21 geo-internal' 'B2 22 geo-internal' \
             'C1 31 geo-internal' 'sdk-demo 41 geo-storage'; do

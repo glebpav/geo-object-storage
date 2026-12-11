@@ -1,0 +1,28 @@
+databaseChangeLog:
+  - changeSet:
+      id: 007-placement-attempts
+      author: geo-object-storage
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE placement_attempt (
+                step_id uuid NOT NULL REFERENCES policy_step, attempt_no bigint NOT NULL,
+                instance_id uuid NOT NULL, representation_id uuid NOT NULL, physical_key text NOT NULL,
+                lease_until timestamptz NOT NULL,source_open boolean NOT NULL,completed boolean NOT NULL DEFAULT false,
+                PRIMARY KEY(step_id,attempt_no));
+              CREATE INDEX pinned_sources ON placement_attempt(step_id) WHERE source_open;
+
+  - changeSet:
+      id: 007-placement-process-fencing
+      author: geo-object-storage
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE placement_process(
+                instance_id uuid NOT NULL, run_id uuid NOT NULL, fenced boolean NOT NULL DEFAULT false,
+                PRIMARY KEY(instance_id,run_id));
+              ALTER TABLE placement_attempt ADD COLUMN process_run_id uuid,
+                ADD CONSTRAINT fk_placement_process FOREIGN KEY(instance_id,process_run_id)
+                  REFERENCES placement_process(instance_id,run_id),
+                ADD CONSTRAINT ck_new_attempt_has_process CHECK(process_run_id IS NOT NULL) NOT VALID;
+              CREATE INDEX placement_attempt_process ON placement_attempt(instance_id,process_run_id);

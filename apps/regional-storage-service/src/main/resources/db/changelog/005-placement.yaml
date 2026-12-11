@@ -1,0 +1,51 @@
+databaseChangeLog:
+  - changeSet:
+      id: 005-placement-attempts
+      author: geo-object-storage
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE local_representation
+                ALTER COLUMN owner_id DROP NOT NULL,
+                ALTER COLUMN operation_id DROP NOT NULL,
+                ALTER COLUMN bucket_id DROP NOT NULL,
+                ALTER COLUMN object_key DROP NOT NULL,
+                ALTER COLUMN content_type DROP NOT NULL,
+                ADD COLUMN step_id uuid,
+                ADD COLUMN attempt_no bigint,
+                ADD COLUMN encoded_length bigint,
+                ADD COLUMN encoded_checksum text,
+                ADD CONSTRAINT uq_local_attempt UNIQUE(step_id, attempt_no),
+                ADD CONSTRAINT ck_local_origin CHECK (
+                  (step_id IS NOT NULL AND attempt_no IS NOT NULL) OR
+                  (owner_id IS NOT NULL AND operation_id IS NOT NULL AND bucket_id IS NOT NULL
+                   AND object_key IS NOT NULL AND content_type IS NOT NULL)
+                );
+              CREATE TABLE closed_source_read (
+                step_id uuid NOT NULL,
+                attempt_no bigint NOT NULL,
+                attempt jsonb NOT NULL,
+                PRIMARY KEY(step_id, attempt_no)
+              );
+
+  - changeSet:
+      id: 007-closed-source-owner
+      author: geo-object-storage
+      changes:
+        - addColumn:
+            tableName: closed_source_read
+            columns:
+              - column: { name: instance_id, type: text }
+
+  - changeSet:
+      id: 007-publication-recovery
+      author: geo-object-storage
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE placement_result (
+                physical_key text PRIMARY KEY, attempt jsonb NOT NULL, instance_id text NOT NULL,
+                run_id uuid NOT NULL, state text NOT NULL CHECK(state IN ('WRITING','VERIFIED','ABANDONED')),
+                size bigint, checksum text
+              );
+              CREATE INDEX ix_placement_result_recovery ON placement_result(instance_id,state);

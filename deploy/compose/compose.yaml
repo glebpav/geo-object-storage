@@ -50,6 +50,7 @@ services:
       - ./.local/a-s3.env
     volumes:
       - s3-a-data:/data
+      - ./.local/a-s3.json:/etc/geo/s3.json:ro
 
   kafka-init:
     image: apache/kafka:4.3.1
@@ -113,6 +114,7 @@ services:
     volumes:
       - ./.local/regional-a-db-app:/run/config/spring.datasource.password:ro
       - ./.local/A1-client-secret:/run/secrets/client-secret:ro
+      - ./.local/sources.tsv:/run/secrets/sources.tsv:ro
     depends_on:
       regional-db-a: {condition: service_healthy}
       s3-a: {condition: service_healthy}

@@ -33,7 +33,7 @@ services:
       retries: 40
   s3:
     image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
-    command: ["mini", "-dir=/data", "-master.defaultReplication=000", "-master.telemetry=false", "-admin.ui=false", "-admin.allowInsecureBind=false"]
+    command: ["mini", "-dir=/data", "-s3.config=/etc/geo/s3.json", "-master.defaultReplication=000", "-master.telemetry=false", "-admin.ui=false", "-admin.allowInsecureBind=false"]
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9333/cluster/status >/dev/null && curl -s --max-time 3 http://127.0.0.1:8333/ >/dev/null"]
       interval: 5s
@@ -59,6 +59,7 @@ services:
       IDENTITY_ISSUER: https://localhost:18447
       IDENTITY_JWKS_URI: http://identity:8080/oauth2/jwks
       REGION_ENDPOINTS: A=https://localhost:18444
+      PLACEMENT_SOURCES_FILE: /run/secrets/sources.tsv
       SERVICE_CLIENT_SECRET_FILE: /run/secrets/client-secret
       SPRING_KAFKA_PRODUCER_ACKS: all
       SPRING_KAFKA_CONSUMER_ENABLE_AUTO_COMMIT: "false"

@@ -4,6 +4,7 @@ import io.geostore.region.application.boundary.AccessRules;
 import io.geostore.region.application.boundary.ReadCatalog;
 import io.geostore.region.domain.model.CatalogRecord;
 import java.util.UUID;
+import io.geostore.region.config.RegionalProcessRun;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -19,20 +20,22 @@ public class JdbcReadCatalog implements ReadCatalog {
     private final AccessRules accessRules;
     private final String regionId;
     private final String instanceId;
-    private final UUID processId = UUID.randomUUID();
+    private final UUID processId;
 
     public JdbcReadCatalog(
             JdbcClient jdbcClient,
             ObjectMapper objectMapper,
             AccessRules accessRules,
             @Value("${REGION_ID}") String regionId,
-            @Value("${INSTANCE_ID}") String instanceId
+            @Value("${INSTANCE_ID}") String instanceId,
+            RegionalProcessRun regionalProcessRun
     ) {
         this.jdbcClient = jdbcClient;
         this.objectMapper = objectMapper;
         this.accessRules = accessRules;
         this.regionId = regionId;
         this.instanceId = instanceId;
+        this.processId = regionalProcessRun.id();
     }
 
     @Override

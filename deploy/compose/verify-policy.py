@@ -35,7 +35,7 @@ def main():
     bucket=uuid.UUID(json.loads(raw)['id'])
     object_path=f'/v1/buckets/{bucket}/object?key=policy-fixture'
     for _ in range(120):
-        if probe.request(regions[2]+f'/v1/buckets/{bucket}/access?action=WRITE',headers=owner,expect=(204,403))[0]==204:
+        if probe.request(regions[2]+f'/v1/buckets/{bucket}/access?action=WRITE',headers=owner,expect=(204,403,502,503))[0]==204:
             break
         time.sleep(.25)
     payload=b'policy-test\x00'*32768

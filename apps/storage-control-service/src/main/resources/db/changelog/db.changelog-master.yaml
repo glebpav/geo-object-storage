@@ -11,3 +11,6 @@ databaseChangeLog:
   - include:
       file: 006-policy.yaml
       relativeToChangelogFile: true
+  - include:
+      file: 007-placement.yaml
+      relativeToChangelogFile: true
